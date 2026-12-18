@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CRM - سیستم مدیریت ارتباط با مشتریان</title>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    
+    <!-- فونت وزیرمتن -->
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    
+
+    <!-- استایل اصلی -->
+    <link rel="stylesheet" href="/style.css" />
+</head>
+
+<body>
+
+    <div class="wrapper">
+        <!-- سایدبار -->
+        <aside class="sidebar" id="sidebarContainer">
+            <!-- توسط JavaScript ساخته می‌شود -->
+        </aside>
+
+        <!-- محتوای اصلی -->
+        <div class="dashboard-content">
+            
+            <!-- هدر بالا -->
+            <div class="top-header" id="headerContainer">
+                <!-- توسط JavaScript ساخته می‌شود -->
+            </div>
+
+            <!-- محتوای صفحات -->
+            <div class="page-content" id="pageContent">
+                <div style="text-align: center; padding: 50px; color: #6C7293;">
+                    <i class="fas fa-spinner fa-spin" style="font-size: 32px; color: #6366F1;"></i>
+                    <p style="margin-top: 15px;">در حال بارگذاری...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- ✅ مودال‌های تقویم (مشترک در کل برنامه)      -->
+    <!-- ============================================ -->
+
+    <div class="modal-overlay" id="calNoteModal">
+        <div class="modal-container modal-large">
+            <div class="modal-header">
+                <h2><i class="fas fa-sticky-note"></i> <span id="calModalTitle">یادداشت جدید</span></h2>
+                <button class="modal-close" id="calCloseModal"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="calNoteForm" class="modal-form">
+                <div class="modal-body">
+                    <input type="hidden" id="calNoteId" value="0">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>عنوان <span class="required">*</span></label>
+                            <input type="text" id="calNoteTitle" placeholder="عنوان یادداشت" required>
+                        </div>
+                        <div class="form-group">
+                            <label>اولویت</label>
+                            <select id="calNotePriority">
+                                <option value="5">بحرانی</option>
+                                <option value="4">خیلی مهم</option>
+                                <option value="3" selected>مهم</option>
+                                <option value="2">معمولی</option>
+                                <option value="1">کم اهمیت</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>تاریخ <span class="required">*</span></label>
+                            <input type="text" id="calNoteDate" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" required>
+                        </div>
+                    </div>
+                    <div class="form-row form-row-full">
+                        <div class="form-group">
+                            <label>توضیحات</label>
+                            <textarea id="calNoteContent" rows="4" placeholder="توضیحات یادداشت..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="calCancelModal">انصراف</button>
+                    <button type="button" class="btn-delete" id="calDeleteBtn" style="display:none; background: #EF4444; color: white; border: none; padding: 10px 24px; border-radius: 10px; font-weight: 600; cursor: pointer;"><i class="fas fa-trash"></i> حذف</button>
+                    <button type="submit" class="btn-save"><i class="fas fa-save"></i> <span id="calSubmitText">ذخیره یادداشت</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="calDetailModal">
+        <div class="modal-container modal-details">
+            <div class="modal-header">
+                <h2><i class="fas fa-info-circle"></i> جزئیات یادداشت</h2>
+                <button class="modal-close" id="calCloseDetail"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="calDetailContent"></div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- ✅ مودال یادآورها (جدید)                     -->
+    <!-- ============================================ -->
+    <div class="modal-overlay" id="reminderModal">
+        <div class="modal-container" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2><i class="fas fa-bell" style="color: #FF9800;"></i> یادآورها</h2>
+                <button class="modal-close" id="closeReminderModal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body" style="padding: 16px 20px;">
+                <!-- تب‌ها -->
+                <div style="display: flex; gap: 4px; border-bottom: 2px solid rgba(30,33,48,0.3); margin-bottom: 16px;">
+                    <button class="reminder-tab active" data-tab="all" style="
+                        background: none;
+                        border: none;
+                        padding: 10px 24px;
+                        color: #A0A5D0;
+                        font-size: 14px;
+                        font-weight: 600;
+                        font-family: 'Vazirmatn', sans-serif;
+                        cursor: pointer;
+                        border-bottom: 3px solid #6366F1;
+                        color: #FFFFFF;
+                        transition: all 0.3s ease;
+                        position: relative;
+                    ">
+                        <i class="fas fa-list-ul" style="margin-left: 6px;"></i> همه
+                        <span class="reminder-badge" style="
+                            background: #6366F1;
+                            color: #FFFFFF;
+                            border-radius: 50%;
+                            padding: 1px 8px;
+                            font-size: 11px;
+                            margin-right: 6px;
+                        " id="badgeAll">0</span>
+                    </button>
+                    <button class="reminder-tab" data-tab="tasks" style="
+                        background: none;
+                        border: none;
+                        padding: 10px 24px;
+                        color: #A0A5D0;
+                        font-size: 14px;
+                        font-weight: 600;
+                        font-family: 'Vazirmatn', sans-serif;
+                        cursor: pointer;
+                        border-bottom: 3px solid transparent;
+                        transition: all 0.3s ease;
+                    ">
+                        <i class="fas fa-tasks" style="margin-left: 6px;"></i> تسک‌ها
+                        <span class="reminder-badge" style="
+                            background: #6366F1;
+                            color: #FFFFFF;
+                            border-radius: 50%;
+                            padding: 1px 8px;
+                            font-size: 11px;
+                            margin-right: 6px;
+                        " id="badgeTasks">0</span>
+                    </button>
+                    <button class="reminder-tab" data-tab="invoices" style="
+                        background: none;
+                        border: none;
+                        padding: 10px 24px;
+                        color: #A0A5D0;
+                        font-size: 14px;
+                        font-weight: 600;
+                        font-family: 'Vazirmatn', sans-serif;
+                        cursor: pointer;
+                        border-bottom: 3px solid transparent;
+                        transition: all 0.3s ease;
+                    ">
+                        <i class="fas fa-file-invoice" style="margin-left: 6px;"></i> فاکتورها
+                        <span class="reminder-badge" style="
+                            background: #6366F1;
+                            color: #FFFFFF;
+                            border-radius: 50%;
+                            padding: 1px 8px;
+                            font-size: 11px;
+                            margin-right: 6px;
+                        " id="badgeInvoices">0</span>
+                    </button>
+                </div>
+                
+                <!-- محتوای تب‌ها -->
+                <div id="reminderContent">
+                    <div style="text-align: center; padding: 40px; color: #6C7293;">
+                        <i class="fas fa-spinner fa-spin" style="font-size: 28px; color: #6366F1;"></i>
+                        <p style="margin-top: 12px;">در حال بارگذاری...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer" style="justify-content: center; border-top: 1px solid #2D3150;">
+                <button class="btn-close-details" id="closeReminderFooter" style="padding: 8px 32px;">
+                    <i class="fas fa-times"></i> بستن
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- اسکریپت‌ها (مسیر اصلاح شده) -->
+    <script type="module" src="/js/app.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</body>
+</html>

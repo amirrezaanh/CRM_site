@@ -1,0 +1,480 @@
+<!-- frontend/pages/login.html -->
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود به سیستم - CRM</title>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- فونت وزیرمتن -->
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Vazirmatn', sans-serif;
+        }
+
+        body {
+            background: #0D0F1A;
+            color: #A0A5D0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .login-wrapper {
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .login-container {
+            background: #131626;
+            border: 1px solid #1E2130;
+            border-radius: 20px;
+            padding: 40px 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .login-logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .login-logo .logo-icon {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #6366F1, #4F46E5);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            color: #FFFFFF;
+            margin: 0 auto 12px;
+        }
+
+        .login-logo h1 {
+            color: #FFFFFF;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .login-logo p {
+            color: #6C7293;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            color: #A0A5D0;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .form-group label .required {
+            color: #EF4444;
+        }
+
+        .form-group input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(139, 146, 155, 0.2);
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: #FFFFFF;
+            font-size: 14px;
+            font-family: 'Vazirmatn', sans-serif;
+            transition: all 0.3s ease;
+            outline: none;
+            width: 100%;
+        }
+
+        .form-group input:focus {
+            border-color: #6366F1;
+            background: rgba(99, 102, 241, 0.08);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .form-group input::placeholder {
+            color: #4A4D6A;
+        }
+
+        .login-options {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 4px 0;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            color: #A0A5D0;
+            font-size: 13px;
+        }
+
+        .remember-me input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #6366F1;
+        }
+
+        .forgot-password {
+            color: #6366F1;
+            font-size: 13px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .forgot-password:hover {
+            color: #818CF8;
+            text-decoration: underline;
+        }
+
+        .login-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 14px;
+            background: #6366F1;
+            border: none;
+            border-radius: 10px;
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 600;
+            font-family: 'Vazirmatn', sans-serif;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 4px;
+        }
+
+        .login-btn:hover:not(:disabled) {
+            background: #4F46E5;
+            transform: translateY(-2px);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .login-btn i {
+            font-size: 18px;
+        }
+
+        .login-error {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: #EF4444;
+            font-size: 14px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .login-error.show {
+            display: flex;
+        }
+
+        .login-error i {
+            font-size: 18px;
+        }
+
+        .login-footer {
+            text-align: center;
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(139, 146, 155, 0.1);
+            color: #6C7293;
+            font-size: 13px;
+        }
+
+        .login-footer .demo-info {
+            color: #4A4D6A;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .login-footer .demo-info code {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 2px 10px;
+            border-radius: 4px;
+            color: #6366F1;
+            font-family: 'Vazirmatn', sans-serif;
+        }
+
+        /* انیمیشن لودینگ */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .fa-spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .login-container {
+                padding: 28px 20px;
+            }
+            
+            .login-options {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .login-logo h1 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-wrapper">
+        <div class="login-container">
+            <!-- لوگو -->
+            <div class="login-logo">
+                <div class="logo-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <h1>CRM</h1>
+                <p>سامانه مدیریت ارتباط با مشتریان</p>
+            </div>
+
+            <!-- پیام خطا -->
+            <div class="login-error" id="loginError">
+                <i class="fas fa-exclamation-circle"></i>
+                <span id="errorMessage">خطا در ورود</span>
+            </div>
+
+            <!-- فرم لاگین -->
+            <form class="login-form" id="loginForm" autocomplete="off">
+                <div class="form-group">
+                    <label>نام کاربری <span class="required">*</span></label>
+                    <input type="text" id="username" placeholder="نام کاربری خود را وارد کنید" required autofocus>
+                </div>
+
+                <div class="form-group">
+                    <label>رمز عبور <span class="required">*</span></label>
+                    <input type="password" id="password" placeholder="رمز عبور خود را وارد کنید" required>
+                </div>
+
+                <div class="login-options">
+                    <label class="remember-me">
+                        <input type="checkbox" id="rememberMe">
+                        <span>مرا به خاطر بسپار</span>
+                    </label>
+                    <a href="#" class="forgot-password" onclick="toast.info('با مدیر سیستم تماس بگیرید')">
+                        <i class="fas fa-key" style="margin-left: 4px;"></i>
+                        فراموشی رمز عبور
+                    </a>
+                </div>
+
+                <button type="submit" class="login-btn" id="loginBtn">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span>ورود به سیستم</span>
+                </button>
+            </form>
+
+            <div class="login-footer">
+                <div>ورود به سیستم مدیریت مشتریان</div>
+                <div class="demo-info">
+                    🔑 <code>admin</code> / <code>1234</code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast (اگر نیاز باشد) -->
+    <div id="toastContainer" style="position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:auto;max-width:90%;"></div>
+
+    <!-- Scripts -->
+    <script type="module">
+        import { auth } from '../js/auth.js';
+
+        // تعریف toast ساده برای صفحه لاگین
+        const toast = {
+            success: (msg) => {
+                const container = document.getElementById('toastContainer');
+                const toastEl = document.createElement('div');
+                toastEl.style.cssText = `
+                    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                    color: white;
+                    padding: 12px 20px;
+                    border-radius: 12px;
+                    font-family: 'Vazirmatn', sans-serif;
+                    font-size: 14px;
+                    font-weight: 600;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+                    pointer-events: auto;
+                    animation: slideDown 0.3s ease forwards;
+                `;
+                toastEl.innerHTML = `<i class="fas fa-check-circle" style="margin-left: 10px;"></i> ${msg}`;
+                container.appendChild(toastEl);
+                setTimeout(() => {
+                    toastEl.style.opacity = '0';
+                    toastEl.style.transform = 'translateY(-20px)';
+                    setTimeout(() => toastEl.remove(), 300);
+                }, 3000);
+            },
+            info: (msg) => {
+                const container = document.getElementById('toastContainer');
+                const toastEl = document.createElement('div');
+                toastEl.style.cssText = `
+                    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+                    color: white;
+                    padding: 12px 20px;
+                    border-radius: 12px;
+                    font-family: 'Vazirmatn', sans-serif;
+                    font-size: 14px;
+                    font-weight: 600;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+                    pointer-events: auto;
+                    animation: slideDown 0.3s ease forwards;
+                `;
+                toastEl.innerHTML = `<i class="fas fa-info-circle" style="margin-left: 10px;"></i> ${msg}`;
+                container.appendChild(toastEl);
+                setTimeout(() => {
+                    toastEl.style.opacity = '0';
+                    toastEl.style.transform = 'translateY(-20px)';
+                    setTimeout(() => toastEl.remove(), 300);
+                }, 3000);
+            }
+        };
+
+        const form = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const rememberMeInput = document.getElementById('rememberMe');
+        const loginBtn = document.getElementById('loginBtn');
+        const errorDiv = document.getElementById('loginError');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // نمایش خطا
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorDiv.classList.add('show');
+            setTimeout(() => errorDiv.classList.remove('show'), 5000);
+        }
+
+        // مخفی کردن خطا
+        function hideError() {
+            errorDiv.classList.remove('show');
+        }
+
+        // تنظیم حالت دکمه
+        function setLoading(isLoading) {
+            loginBtn.disabled = isLoading;
+            if (isLoading) {
+                loginBtn.innerHTML = '<i class="fas fa-spinner"></i> در حال ورود...';
+            } else {
+                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> <span>ورود به سیستم</span>';
+            }
+        }
+
+        // بررسی لاگین قبلی
+        (async function checkExistingLogin() {
+            if (auth.isAuthenticated) {
+                const isValid = await auth.checkAuth();
+                if (isValid) {
+                    window.location.href = '/';
+                    return;
+                }
+            }
+        })();
+
+        // رویداد submit فرم
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            hideError();
+            
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value.trim();
+            const rememberMe = rememberMeInput.checked;
+
+            if (!username || !password) {
+                showError('لطفاً نام کاربری و رمز عبور را وارد کنید');
+                return;
+            }
+
+            setLoading(true);
+
+            try {
+                const result = await auth.login(username, password, rememberMe);
+                
+                if (result.success) {
+                    toast.success(`خوش آمدید ${result.user.full_name} 👋`);
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 300);
+                } else {
+                    showError(result.error || 'نام کاربری یا رمز عبور اشتباه است');
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                }
+            } catch (error) {
+                showError('خطا در ارتباط با سرور. لطفاً مجدداً تلاش کنید.');
+                console.error('❌ خطا:', error);
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // Enter در فیلدها
+        usernameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                passwordInput.focus();
+            }
+        });
+
+        passwordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                form.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        // پاک کردن خطا با تایپ
+        usernameInput.addEventListener('input', hideError);
+        passwordInput.addEventListener('input', hideError);
+    </script>
+
+    <style>
+        @keyframes slideDown {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!-- pages/7.invoices.html -->
+<div class="invoices-page">
+    
+    <!-- ============================================ -->
+    <!-- آمار بالای صفحه                              -->
+    <!-- ============================================ -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #6366F1;">
+                <i class="fas fa-file-invoice"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">کل فاکتورها</span>
+                <span class="stat-value" id="statTotalInvoices">۰</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #4CAF50;">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">تسویه کامل</span>
+                <span class="stat-value" id="statPaid">۰</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #FF9800;">
+                <i class="fas fa-hourglass-half"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">تسویه ناقص</span>
+                <span class="stat-value" id="statPartial">۰</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="color: #F44336;">
+                <i class="fas fa-times-circle"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">پرداخت نشده</span>
+                <span class="stat-value" id="statUnpaid">۰</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- فیلترها                                      -->
+    <!-- ============================================ -->
+    <div class="customers-filters">
+    <div class="filters-row">
+        
+        <!-- ردیف 1: جستجو - تمام عرض -->
+        <div class="filter-group filter-search">
+            <label>جستجو</label>
+            <div class="filter-input">
+                <input type="text" id="invoiceSearch" placeholder="شماره فاکتور یا نام مشتری...">
+            </div>
+        </div>
+        
+        <!-- ردیف 2: وضعیت، تاریخ از، تاریخ تا (3 ستونه) -->
+        <div class="filters-grid">
+            <div class="filter-group">
+                <label>وضعیت</label>
+                <select id="invoiceStatusFilter">
+                    <option value="">همه وضعیت‌ها</option>
+                    <option value="پرداخت نشده">پرداخت نشده</option>
+                    <option value="تسویه ناقص">تسویه ناقص</option>
+                    <option value="تسویه کامل">تسویه کامل</option>
+                    <option value="مرجوعی">مرجوعی</option>
+                    <option value="ابطال شده">ابطال شده</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>تاریخ از</label>
+                <input type="text" id="invoiceDateFrom" class="persian-date-input" placeholder="۱۴۰۳/۰۱/۰۱">
+            </div>
+            
+            <div class="filter-group">
+                <label>تاریخ تا</label>
+                <input type="text" id="invoiceDateTo" class="persian-date-input" placeholder="۱۴۰۳/۱۲/۲۹">
+            </div>
+        </div>
+        
+        <!-- ردیف 3: دکمه‌ها (سمت راست) -->
+        <div class="filter-btn-group">
+            <button class="search-btn" id="searchInvoicesBtn">
+                <i class="fas fa-search"></i>
+                جستجو
+            </button>
+            <button class="reset-btn" id="resetInvoicesBtn">
+                <i class="fas fa-undo"></i>
+                ریست
+            </button>
+        </div>
+        
+    </div>
+</div>
+    
+    <!-- ============================================ -->
+    <!-- جدول فاکتورها                                -->
+    <!-- ============================================ -->
+    <div class="table-header">
+        <div class="table-header-left">
+            <span class="table-title">لیست فاکتورها</span>
+            <span class="table-count" id="invoicesCount">۰</span>
+        </div>
+        <div class="table-header-right">
+            <button class="btn-excel" id="exportInvoicesExcel">
+                <i class="fas fa-file-excel"></i> خروجی اکسل
+            </button>
+        </div>
+    </div>
+    
+    <div class="table-container">
+        <table class="customers-table">
+            <thead>
+                <tr>
+                    <th>شماره</th>
+                    <th>مشتری</th>
+                    <th>تاریخ ثبت</th>
+                    <th>مبلغ کل</th>
+                    <th>وضعیت</th>
+                    <th>عملیات</th>
+                </tr>
+            </thead>
+            <tbody id="invoicesTableBody">
+                <tr>
+                    <td colspan="6" style="text-align:center;padding:30px;color:#6C7293;">
+                        <i class="fas fa-spinner fa-spin" style="font-size:24px;display:block;margin-bottom:10px;color:#6366F1;"></i>
+                        در حال بارگذاری...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- صفحه‌بندی -->
+    <div class="table-pagination">
+        <div class="pagination-info" id="invoicesPaginationInfo">
+            نمایش ۰ تا ۰ از ۰ فاکتور
+        </div>
+        <div class="pagination-buttons" id="invoicesPaginationButtons">
+            <!-- با جاوااسکریپت ساخته می‌شود -->
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال جزئیات فاکتور                          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="invoiceDetailModal">
+    <div class="modal-container modal-details" style="max-width: 800px;">
+        <div class="modal-header">
+            <h2><i class="fas fa-file-invoice"></i> جزئیات فاکتور <span id="detailInvoiceNumber">#۱</span></h2>
+            <button class="modal-close" id="closeInvoiceDetail"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" id="invoiceDetailContent">
+            <!-- با جاوااسکریپت پر می‌شود -->
+        </div>
+        <div class="details-footer">
+            <button class="btn-close-details" id="closeInvoiceDetailBtn">بستن</button>
+            <button class="btn-edit-details" id="printInvoiceFromDetail" style="background:#2196F3;">
+                <i class="fas fa-print"></i> چاپ
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال تسویه فاکتور                          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="paymentModal">
+    <div class="modal-container" style="max-width: 500px;">
+        <div class="modal-header">
+            <h2><i class="fas fa-hand-holding-usd"></i> تسویه فاکتور <span id="paymentInvoiceNumber">#۱</span></h2>
+            <button class="modal-close" id="closePaymentModal"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body">
+            <div style="margin-bottom:16px;">
+                <div style="color:#6C7293;font-size:13px;">مبلغ باقی‌مانده</div>
+                <div style="color:#FFFFFF;font-size:24px;font-weight:700;" id="paymentRemaining">۰ تومان</div>
+            </div>
+            <div class="form-group">
+                <label>روش تسویه <span class="required">*</span></label>
+                <select id="paymentMethod" class="invoice-select">
+                    <option value="نقد">نقد</option>
+                    <option value="چک">چک</option>
+                    <option value="کارت به کارت">کارت به کارت</option>
+                    <option value="اعتباری">اعتباری</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+                <label>مبلغ پرداختی <span class="required">*</span></label>
+                <input type="text" id="paymentAmount" class="invoice-input" placeholder="مثال: ۱۰۰۰۰۰۰">
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+                <label>توضیحات</label>
+                <input type="text" id="paymentNote" class="invoice-input" placeholder="توضیحات پرداخت...">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" id="cancelPaymentBtn">انصراف</button>
+            <button class="btn-save" id="savePaymentBtn">
+                <i class="fas fa-check"></i> ثبت پرداخت
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال مرجوعی فاکتور                         -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="returnModal">
+    <div class="modal-container" style="max-width: 500px;">
+        <div class="modal-header">
+            <h2><i class="fas fa-undo"></i> مرجوعی فاکتور <span id="returnInvoiceNumber">#۱</span></h2>
+            <button class="modal-close" id="closeReturnModal"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>دلیل مرجوعی <span class="required">*</span></label>
+                <select id="returnReason" class="invoice-select">
+                    <option value="">انتخاب دلیل...</option>
+                    <option value="کیفیت نامناسب">کیفیت نامناسب</option>
+                    <option value="اشتباه در سفارش">اشتباه در سفارش</option>
+                    <option value="مشتری منصرف شد">مشتری منصرف شد</option>
+                    <option value="قیمت بالا">قیمت بالا</option>
+                    <option value="تحویل دیرهنگام">تحویل دیرهنگام</option>
+                    <option value="سایر">سایر</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+                <label>توضیحات</label>
+                <textarea id="returnNote" rows="3" class="invoice-input" placeholder="توضیحات بیشتر..." style="resize:vertical;min-height:80px;"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" id="cancelReturnBtn">انصراف</button>
+            <button class="btn-save" id="saveReturnBtn" style="background:#EF4444;">
+                <i class="fas fa-undo"></i> ثبت مرجوعی
+            </button>
+        </div>
+    </div>
+</div>

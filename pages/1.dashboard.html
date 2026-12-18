@@ -1,0 +1,216 @@
+<!-- ============================================ -->
+<!-- صفحه داشبورد - محتوای کامل                    -->
+<!-- ============================================ -->
+
+<!-- کارت‌های آماری - ۴ ستون -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #4CAF50;">
+            <i class="fas fa-users"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">مجموع مشتریان</span>
+            <span class="stat-value" id="totalCustomers">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #FF9800;">
+            <i class="fas fa-calendar-check"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">تعداد تعاملات امروز</span>
+            <span class="stat-value" id="totalInteractions">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #2196F3;">
+            <i class="fas fa-chart-line"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">فرصت‌های فعال</span>
+            <span class="stat-value" id="activeOpportunities">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #9C27B0;">
+            <i class="fas fa-trophy"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">فروش موفق</span>
+            <span class="stat-value" id="wonOpportunities">۰</span>
+        </div>
+    </div>
+    
+    <!-- ردیف دوم باکس‌های آماری -->
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #FF5722;">
+            <i class="fas fa-file-invoice"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">فاکتور ها</span>
+            <span class="stat-value" id="proformaCount">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #00BCD4;">
+            <i class="fas fa-coins"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">مبلغ فروش ماه</span>
+            <span class="stat-value" id="monthlySales">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #E91E63;">
+            <i class="fas fa-phone-volume"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">تماس‌های امروز</span>
+            <span class="stat-value" id="todayCalls">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #8BC34A;">
+            <i class="fas fa-chart-bar"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">ارزش کل فرصت‌ها</span>
+            <span class="stat-value" id="totalOpportunitiesValue">۰</span>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- گرید ویجت‌ها - با اندازه‌های مختلف          -->
+<!-- ============================================ -->
+
+<!-- ============================================ -->
+<!-- گرید ویجت‌ها - با اندازه‌های مختلف          -->
+<!-- ============================================ -->
+
+<!-- ردیف اول ویجت‌ها -->
+<div class="widgets-grid">
+    <!-- ویجت یادداشت‌های امروز - ۲ ستون -->
+    <div class="widget-col-2">
+        <div class="dashboard-widget">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-shrink:0;">
+                <h3 style="color:#FFFFFF;font-size:15px;font-weight:600;margin:0;">
+                    <i class="fas fa-sticky-note" style="color:#6366F1;margin-left:8px;"></i>
+                    یادداشت‌های امروز
+                </h3>
+                <a href="/pages/calendar.html" style="color:#6366F1;font-size:12px;text-decoration:none;flex-shrink:0;">
+                    مشاهده تقویم <i class="fas fa-arrow-left" style="margin-right:4px;"></i>
+                </a>
+            </div>
+            
+            <div class="daily-notes-container" id="dailyNotesContent">
+                <div style="text-align:center;color:#6C7293;padding:30px 10px;">
+                    <i class="fas fa-spinner fa-spin" style="font-size:20px;color:#6366F1;"></i>
+                    <div style="margin-top:8px;font-size:13px;">در حال بارگذاری...</div>
+                </div>
+            </div>
+            
+            <div class="daily-notes-footer">
+                <button class="daily-add-btn" onclick="window.calOpenNew(window.getTodayJalali ? window.getTodayJalali() : getTodayJalali())">
+                    <i class="fas fa-plus"></i> افزودن یادداشت جدید
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ✅ ویجت تسک‌های عقب‌افتاده -->
+    <div class="widget-col-1">
+        <div class="dashboard-widget">
+            <h3 style="color:#FFFFFF;font-size:15px;font-weight:600;margin:0 0 12px 0;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;">
+                <span>
+                    <i class="fas fa-exclamation-triangle" style="color:#F44336;margin-left:8px;"></i>
+                    تسک‌های عقب‌افتاده
+                </span>
+            </h3>
+            <div class="widget-body" style="flex:1;display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:175px;padding-left:2px;" id="overdueTasksContent">
+                <div style="text-align:center;color:#6C7293;padding:20px 10px;font-size:12px;">
+                    <i class="fas fa-spinner fa-spin" style="font-size:16px;color:#6366F1;display:block;margin-bottom:6px;"></i>
+                    در حال بارگذاری...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ✅ ویجت جدید ۲: پیگیری‌های امروز - جایگزین "فعالیت‌ها" -->
+    <div class="widget-col-1">
+        <div class="dashboard-widget">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-shrink:0;">
+                <h3 style="color:#FFFFFF;font-size:15px;font-weight:600;margin:0;">
+                    <i class="fas fa-clock" style="color:#6366F1;margin-left:8px;"></i>
+                    پیگیری‌های امروز
+                </h3>
+                <span id="todayFollowupsCount" style="background:rgba(99,102,241,0.15);color:#6366F1;font-size:11px;font-weight:700;padding:2px 10px;border-radius:10px;">۰</span>
+            </div>
+            <div class="widget-body" style="flex:1;display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:175px;" id="todayFollowupsContent">
+                <div style="text-align:center;color:#6C7293;padding:20px 10px;font-size:12px;">
+                    <i class="fas fa-spinner fa-spin" style="font-size:16px;color:#6366F1;display:block;margin-bottom:6px;"></i>
+                    در حال بارگذاری...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ردیف دوم ویجت‌ها -->
+<div class="widgets-grid">
+    <!-- ✅ ویجت جدید ۳: قیف فروش - جایگزین "آمار فروش" -->
+    <div class="widget-col-3">
+        <div class="dashboard-widget">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-shrink:0;">
+                <h3 style="color:#FFFFFF;font-size:15px;font-weight:600;margin:0;">
+                    <i class="fas fa-funnel-dollar" style="color:#6366F1;margin-left:8px;"></i>
+                    قیف فروش
+                </h3>
+                <a href="#" onclick="document.querySelector('[data-page=&quot;sales-funnel&quot;]').click(); return false;" style="color:#6366F1;font-size:12px;text-decoration:none;flex-shrink:0;">
+                    مشاهده کامل <i class="fas fa-arrow-left" style="margin-right:4px;"></i>
+                </a>
+            </div>
+            <div class="widget-body" style="flex:1;display:flex;flex-direction:column;" id="funnelWidgetContent">
+                <div style="text-align:center;color:#6C7293;padding:20px 10px;font-size:12px;">
+                    <i class="fas fa-spinner fa-spin" style="font-size:16px;color:#6366F1;display:block;margin-bottom:6px;"></i>
+                    در حال بارگذاری...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ویجت اعلان‌ها (بدون تغییر) -->
+    <div class="widget-col-1">
+        <div class="dashboard-widget">
+            <h3 style="color:#FFFFFF;font-size:15px;font-weight:600;margin:0 0 12px 0;flex-shrink:0;">
+                <i class="fas fa-bell" style="color:#6366F1;margin-left:8px;"></i>
+                اعلان‌ها
+            </h3>
+            <div class="widget-body" style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                <div style="background:rgba(255,255,255,0.03);border-radius:10px;padding:10px 14px;flex:1;display:flex;align-items:center;gap:10px;">
+                    <span style="color:#FF9800;font-size:14px;">●</span>
+                    <div>
+                        <div style="color:#FFFFFF;font-size:13px;font-weight:500;">پیگیری امروز</div>
+                        <div style="color:#6C7293;font-size:11px;">۳ مورد</div>
+                    </div>
+                </div>
+                <div style="background:rgba(255,255,255,0.03);border-radius:10px;padding:10px 14px;flex:1;display:flex;align-items:center;gap:10px;">
+                    <span style="color:#4CAF50;font-size:14px;">●</span>
+                    <div>
+                        <div style="color:#FFFFFF;font-size:13px;font-weight:500;">سفارش جدید</div>
+                        <div style="color:#6C7293;font-size:11px;">۲ مورد</div>
+                    </div>
+                </div>
+                <div style="background:rgba(255,255,255,0.03);border-radius:10px;padding:10px 14px;flex:1;display:flex;align-items:center;gap:10px;">
+                    <span style="color:#F44336;font-size:14px;">●</span>
+                    <div>
+                        <div style="color:#FFFFFF;font-size:13px;font-weight:500;">نیاز به توجه</div>
+                        <div style="color:#6C7293;font-size:11px;">۱ مورد</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+

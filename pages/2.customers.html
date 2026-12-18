@@ -1,0 +1,622 @@
+<!-- ============================================ -->
+<!-- صفحه مشتریان - محتوای کامل (با تعاملات)     -->
+<!-- ============================================ -->
+
+
+<div class="customers-filters">
+    <div class="filters-row">
+        
+        <!-- ردیف 1: جستجو - تمام عرض (اختیاری) -->
+        <div class="filter-group filter-search">
+            <label>جستجو</label>
+            <div class="filter-input">
+                <input type="text" placeholder="جستجوی نام، نام خانوادگی یا تلفن..." id="searchKeyword">
+            </div>
+        </div>
+        
+        <!-- ردیف 2: مراحل، استان، شهر (3 ستونه) -->
+        <div class="filters-grid">
+            <div class="filter-group">
+                <label>مراحل</label>
+                <select id="filterStatus">
+                    <option value="">همه مراحل</option>
+                    <option value="جدید">جدید</option>
+                    <option value="تماس اولیه">تماس اولیه</option>
+                    <option value="نیازسنجی شده">نیازسنجی شده</option>
+                    <option value="پیگیری">پیگیری</option>
+                    <option value="پیش فاکتور ارسال شده">پیش فاکتور ارسال شده</option>
+                    <option value="در انتظار پرداخت">در انتظار پرداخت</option>
+                    <option value="فروش موفق">فروش موفق</option>
+                    <option value="باخت">باخت</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>استان</label>
+                <select id="filterProvince">
+                    <option value="">همه استان‌ها</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>شهر</label>
+                <select id="filterCity">
+                    <option value="">همه شهرها</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- ردیف 3: نماینده، از تاریخ، تا تاریخ (3 ستونه) -->
+        <div class="filters-grid">
+            <div class="filter-group">
+                <label>نماینده</label>
+                <select id="filterRepresentative">
+                    <option value="">همه نمایندگان</option>
+                    <option value="admin">admin</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>تاریخ ثبت (از)</label>
+                <input type="text" id="filterDateFrom" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱">
+            </div>
+
+            <div class="filter-group">
+                <label>تاریخ ثبت (تا)</label>
+                <input type="text" id="filterDateTo" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۱۲/۲۹">
+            </div>
+        </div>
+        
+        <!-- ردیف 4: دکمه‌ها (سمت راست) -->
+        <div class="filter-btn-group">
+            <button class="search-btn" id="searchBtn">
+                <i class="fas fa-search"></i>
+                جستجو
+            </button>
+            <button class="reset-btn" id="resetBtn">
+                <i class="fas fa-undo"></i>
+                ریست
+            </button>
+        </div>
+        
+    </div>
+</div>
+
+<!-- هدر جدول -->
+<div class="table-header">
+    <div class="table-header-left">
+        <span class="table-title">لیست مشتریان</span>
+        <span class="table-count" id="customersCount">۰</span>
+    </div>
+    <div class="table-header-right">
+        <button class="btn-excel" id="btnExportExcel">
+            <i class="fas fa-file-excel"></i>
+            خروجی اکسل
+        </button>
+        <button class="btn-add" id="openAddModal">
+            <i class="fas fa-plus"></i>
+            افزودن مشتری جدید
+        </button>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- ✅ تب‌های تفکیک لید / فرصت / مشتری           -->
+<!-- ============================================ -->
+<div class="customer-type-tabs">
+    <button class="customer-type-tab active" data-type="all">
+        <i class="fas fa-list-ul"></i>
+        <span>همه</span>
+        <span class="tab-count" id="tabCountAll">۰</span>
+    </button>
+    <button class="customer-type-tab" data-type="lead">
+        <i class="fas fa-user-plus"></i>
+        <span>لیدها</span>
+        <span class="tab-count" id="tabCountLead">۰</span>
+    </button>
+    <button class="customer-type-tab" data-type="opportunity">
+        <i class="fas fa-funnel-dollar"></i>
+        <span>فرصت‌های فعال</span>
+        <span class="tab-count" id="tabCountOpportunity">۰</span>
+    </button>
+    <button class="customer-type-tab" data-type="customer">
+        <i class="fas fa-user-check"></i>
+        <span>مشتریان</span>
+        <span class="tab-count" id="tabCountCustomer">۰</span>
+    </button>
+</div>
+
+<!-- جدول -->
+<div class="table-container">
+    <table class="customers-table">
+        <thead>
+            <tr>
+                <th>نام و نام خانوادگی</th>
+                <th>تلفن</th>
+                <th>شهر</th>
+                <th>وضعیت</th>
+                <th>نماینده</th>
+                <th>تاریخ ثبت</th>
+                <th>عملیات</th>
+            </tr>
+        </thead>
+        <tbody id="customersTableBody">
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 30px; color: #6C7293;">
+                    <i class="fas fa-spinner fa-spin" style="font-size: 24px; display: block; margin-bottom: 10px; color: #6366F1;"></i>
+                    در حال بارگذاری...
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- پیجینیشن -->
+<div class="table-pagination">
+    <div class="pagination-info" id="paginationInfo">
+        نمایش ۰ تا ۰ از ۰ مشتری
+    </div>
+    <div class="pagination-buttons" id="paginationButtons">
+        <!-- دکمه‌های پیجینیشن با جاوااسکریپت ساخته می‌شوند -->
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال افزودن/ویرایش مشتری                    -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="addCustomerModal">
+    <div class="modal-container modal-large">
+        <div class="modal-header">
+            <h2><i class="fas fa-user-plus"></i> <span id="modalTitle">افزودن مشتری جدید</span></h2>
+            <button class="modal-close" id="closeModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form id="addCustomerForm" class="modal-form">
+            <div class="modal-body">
+                <input type="hidden" id="editCustomerId" value="" />
+                
+                <!-- ردیف ۱: نام و نام خانوادگی -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>نام <span class="required">*</span></label>
+                        <input type="text" id="formFirstName" placeholder="نام را وارد کنید" required />
+                    </div>
+                    <div class="form-group">
+                        <label>نام خانوادگی <span class="required">*</span></label>
+                        <input type="text" id="formLastName" placeholder="نام خانوادگی را وارد کنید" required />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۲: تلفن و کد ملی -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>تلفن <span class="required">*</span></label>
+                        <input type="text" id="formPhone" placeholder="مثال: ۰۹۱۲۱۲۳۴۵۶۷" required />
+                    </div>
+                    <div class="form-group">
+                        <label>کد ملی</label>
+                        <input type="text" id="formNationalCode" placeholder="کد ملی را وارد کنید" />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۳: استان و شهر -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>استان <span class="required">*</span></label>
+                        <select id="formProvince" required>
+                            <option value="">انتخاب استان...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>شهر <span class="required">*</span></label>
+                        <select id="formCity" required>
+                            <option value="">ابتدا استان را انتخاب کنید...</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۴: دسته شغلی و نام فروشگاه -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>دسته شغلی</label>
+                        <select id="formCategory">
+                            <option value="">انتخاب دسته شغلی...</option>
+                            <option value="فروشگاهی">فروشگاهی</option>
+                            <option value="خدماتی">خدماتی</option>
+                            <option value="تولیدی">تولیدی</option>
+                            <option value="آموزشی">آموزشی</option>
+                            <option value="فناوری اطلاعات">فناوری اطلاعات</option>
+                            <option value="پزشکی">پزشکی</option>
+                            <option value="مهندسی">مهندسی</option>
+                            <option value="کشاورزی">کشاورزی</option>
+                            <option value="هنری">هنری</option>
+                            <option value="سایر">سایر</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>نام فروشگاه/کسب‌و‌کار</label>
+                        <input type="text" id="formBusiness" placeholder="نام فروشگاه یا کسب‌و‌کار را وارد کنید" />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۵: کد پستی و وضعیت -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>کد پستی</label>
+                        <input type="text" id="formPostalCode" placeholder="کد پستی را وارد کنید" />
+                    </div>
+                    <div class="form-group">
+                        <label>وضعیت</label>
+                        <select id="formStatus">
+                            <option value="جدید">جدید</option>
+                            <option value="تماس اولیه">تماس اولیه</option>
+                            <option value="نیازسنجی شده">نیازسنجی شده</option>
+                            <option value="پیگیری">پیگیری</option>
+                            <option value="پیش فاکتور ارسال شده">پیش فاکتور ارسال شده</option>
+                            <option value="در انتظار پرداخت">در انتظار پرداخت</option>
+                            <option value="فروش موفق">فروش موفق</option>
+                            <option value="باخت">باخت</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۶: آدرس-->
+                <div class="form-row form-row-full">
+                    <div class="form-group">
+                        <label>آدرس</label>
+                        <textarea id="formAddress" placeholder="آدرس کامل را وارد کنید..." rows="3"></textarea>
+                    </div>
+                </div>
+                
+                <!-- فیلدهای مخفی -->
+                <input type="hidden" id="formRepresentative" value="admin" />
+                <input type="hidden" id="formDate" />
+                <input type="hidden" id="formProduct" value="" />
+                <input type="hidden" id="formPrice" value="0" />
+                <input type="hidden" id="formBirthDate" value="" />
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" id="cancelModal">انصراف</button>
+                <button type="submit" class="btn-save">
+                    <i class="fas fa-save"></i>
+                    <span id="submitBtnText">ذخیره مشتری</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال جزئیات مشتری                          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="detailsModal">
+    <div class="modal-container modal-details">
+        <div class="modal-header">
+            <div class="modal-header-info">
+                <div class="customer-avatar-large" id="detailsAvatar">
+                    <span id="detailsInitials">AR</span>
+                </div>
+                <div class="customer-header-details">
+                    <h2 id="detailsFullName">احمد رضایی</h2>
+                    <div class="customer-meta">
+                        <span class="meta-badge" id="detailsStatus">
+                            <i class="fas fa-circle"></i> فعال
+                        </span>
+                        <span class="meta-badge">
+                            <i class="fas fa-calendar-alt"></i>
+                            <span id="detailsDate">۱۴۰۳/۰۱/۱۵</span>
+                        </span>
+                        <span class="meta-badge">
+                            <i class="fas fa-user-tie"></i>
+                            <span id="detailsRepresentative">admin</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <button class="modal-close" id="closeDetailsModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="modal-body details-body" id="detailsContent">
+            <!-- اطلاعات با جاوااسکریپت پر می‌شود -->
+        </div>
+        
+        <div class="modal-footer details-footer">
+            <button class="btn-edit-details" id="editFromDetails">
+                <i class="fas fa-edit"></i> ویرایش
+            </button>
+            <button class="btn-close-details" id="closeDetailsBtn">
+                <i class="fas fa-times"></i> بستن
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- ✅ مودال ایجاد تسک جدید برای مشتری          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="taskModal">
+    <div class="modal-container modal-large">
+        <div class="modal-header">
+            <h2><i class="fas fa-tasks" style="color: #6366F1;"></i> <span id="taskModalTitle">ایجاد تسک جدید</span></h2>
+            <button class="modal-close" id="closeTaskModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form id="taskForm" class="modal-form">
+            <div class="modal-body">
+                <input type="hidden" id="taskCustomerId" value="" />
+                
+                <!-- اطلاعات مشتری -->
+                <div style="background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.15); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <span style="color: #6366F1; font-size: 13px; font-weight: 600;">
+                            <i class="fas fa-user" style="margin-left: 6px;"></i>
+                            مشتری:
+                        </span>
+                        <span id="taskCustomerName" style="color: #FFFFFF; font-weight: 600; font-size: 14px;">-</span>
+                        <span style="color: #6C7293; font-size: 12px;">|</span>
+                        <span style="color: #6C7293; font-size: 12px;">
+                            <i class="fas fa-phone" style="margin-left: 4px;"></i>
+                            <span id="taskCustomerPhone">-</span>
+                        </span>
+                        <span style="color: #6C7293; font-size: 12px;">|</span>
+                        <span style="color: #6C7293; font-size: 12px;">
+                            <i class="fas fa-map-marker-alt" style="margin-left: 4px;"></i>
+                            <span id="taskCustomerCity">-</span>
+                        </span>
+                        <span style="color: #6C7293; font-size: 12px;">|</span>
+                        <span style="color: #6C7293; font-size: 12px;">
+                            <i class="fas fa-tag" style="margin-left: 4px;"></i>
+                            <span id="taskCustomerStatus">-</span>
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۱: عنوان تسک -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>عنوان تسک <span class="required">*</span></label>
+                        <input type="text" id="taskTitle" placeholder="عنوان تسک را وارد کنید" required />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۲: نوع پیگیری و اولویت -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>نوع پیگیری <span class="required">*</span></label>
+                        <select id="taskType" required>
+                            <option value="">انتخاب نوع...</option>
+                            <option value="تماس">تماس</option>
+                            <option value="واتساپ">واتساپ</option>
+                            <option value="پیامک">پیامک</option>
+                            <option value="جلسه">جلسه</option>
+                            <option value="حضوری">حضوری</option>
+                            <option value="پیش فاکتور">پیش فاکتور</option>
+                            <option value="پرداخت">پرداخت</option>
+                            <option value="سایر">سایر</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>اولویت <span class="required">*</span></label>
+                        <select id="taskPriority" required>
+                            <option value="1">کم</option>
+                            <option value="2">عادی</option>
+                            <option value="3" selected>مهم</option>
+                            <option value="4">فوری</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۳: موعد انجام و یادآور -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>موعد انجام <span class="required">*</span></label>
+                        <input type="text" id="taskDueDate" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" required />
+                    </div>
+                    <div class="form-group">
+                        <label>یادآور</label>
+                        <input type="text" id="taskReminder" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۴: یادداشت -->
+                <div class="form-row form-row-full">
+                    <div class="form-group">
+                        <label>یادداشت</label>
+                        <textarea id="taskNote" rows="3" placeholder="توضیحات تکمیلی تسک..." style="resize: vertical;"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" id="cancelTaskModal">انصراف</button>
+                <button type="submit" class="btn-save" id="taskSubmitBtn">
+                    <i class="fas fa-save"></i>
+                    <span id="taskSubmitText">ذخیره تسک</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- ✅ مودال ثبت تعاملات (با دو تب)              -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="interactionModal">
+    <div class="modal-container" style="max-width: 750px; max-height: 90vh; overflow-y: auto;">
+        <div class="modal-header">
+            <h2><i class="fas fa-comments" style="color: #6366F1;"></i> <span id="interactionModalTitle">مدیریت تعاملات</span></h2>
+            <button class="modal-close" id="closeInteractionModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="modal-body" style="padding: 16px 20px;">
+            <input type="hidden" id="interactionCustomerId" value="" />
+            
+            <!-- اطلاعات مشتری -->
+            <div style="background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.15); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <span style="color: #6366F1; font-size: 13px; font-weight: 600;">
+                        <i class="fas fa-user" style="margin-left: 6px;"></i>
+                        مشتری:
+                    </span>
+                    <span id="interactionCustomerName" style="color: #FFFFFF; font-weight: 600; font-size: 14px;">-</span>
+                    <span style="color: #6C7293; font-size: 12px;">|</span>
+                    <span style="color: #6C7293; font-size: 12px;">
+                        <i class="fas fa-phone" style="margin-left: 4px;"></i>
+                        <span id="interactionCustomerPhone">-</span>
+                    </span>
+                    <span style="color: #6C7293; font-size: 12px;">|</span>
+                    <span style="color: #6C7293; font-size: 12px;">
+                        <i class="fas fa-tag" style="margin-left: 4px;"></i>
+                        <span id="interactionCustomerStatus">-</span>
+                    </span>
+                </div>
+            </div>
+            
+            <!-- تب‌ها -->
+            <div style="display: flex; gap: 4px; border-bottom: 2px solid rgba(30,33,48,0.3); margin-bottom: 16px;">
+                <button class="interaction-tab active" data-tab="new" style="
+                    background: none;
+                    border: none;
+                    padding: 10px 24px;
+                    color: #A0A5D0;
+                    font-size: 14px;
+                    font-weight: 600;
+                    font-family: 'Vazirmatn', sans-serif;
+                    cursor: pointer;
+                    border-bottom: 3px solid #6366F1;
+                    color: #FFFFFF;
+                    transition: all 0.3s ease;
+                ">
+                    <i class="fas fa-plus-circle" style="margin-left: 6px;"></i> ثبت تعامل جدید
+                </button>
+                <button class="interaction-tab" data-tab="history" style="
+                    background: none;
+                    border: none;
+                    padding: 10px 24px;
+                    color: #A0A5D0;
+                    font-size: 14px;
+                    font-weight: 600;
+                    font-family: 'Vazirmatn', sans-serif;
+                    cursor: pointer;
+                    border-bottom: 3px solid transparent;
+                    transition: all 0.3s ease;
+                ">
+                    <i class="fas fa-history" style="margin-left: 6px;"></i> تاریخچه تعاملات
+                    <span class="interaction-badge" style="
+                        background: #6366F1;
+                        color: #FFFFFF;
+                        border-radius: 50%;
+                        padding: 1px 8px;
+                        font-size: 11px;
+                        margin-right: 6px;
+                    " id="interactionBadge">0</span>
+                </button>
+            </div>
+            
+            <!-- محتوای تب‌ها -->
+            <div id="interactionTabContent">
+                <!-- تب ثبت تعامل جدید -->
+                <div class="interaction-tab-panel active" data-panel="new">
+                    <form id="interactionForm" class="modal-form">
+                        <!-- ردیف ۱: نوع تعامل و نتیجه (کنار هم) -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>نوع تعامل <span class="required">*</span></label>
+                                <select id="interactionType" required>
+                                    <option value="">انتخاب نوع...</option>
+                                    <option value="تماس">تماس</option>
+                                    <option value="واتساپ">واتساپ</option>
+                                    <option value="پیامک">پیامک</option>
+                                    <option value="جلسه">جلسه</option>
+                                    <option value="حضوری">حضوری</option>
+                                    <option value="پیش فاکتور">پیش فاکتور</option>
+                                    <option value="پرداخت">پرداخت</option>
+                                    <option value="سایر">سایر</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>نتیجه <span class="required">*</span></label>
+                                <select id="interactionResult" required>
+                                    <option value="">انتخاب نتیجه...</option>
+                                    <option value="پاسخ نداد">پاسخ نداد</option>
+                                    <option value="نیاز به زمان">نیاز به زمان</option>
+                                    <option value="درخواست پیش فاکتور">درخواست پیش فاکتور</option>
+                                    <option value="درخواست جلسه">درخواست جلسه</option>
+                                    <option value="درحال مذاکره">درحال مذاکره</option>
+                                    <option value="در انتظار پرداخت">در انتظار پرداخت</option>
+                                    <option value="خرید شد">خرید شد</option>
+                                    <option value="کنسل شد">کنسل شد</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- ردیف ۲: توضیحات -->
+                        <div class="form-row form-row-full">
+                            <div class="form-group">
+                                <label>توضیحات</label>
+                                <textarea id="interactionNote" rows="4" placeholder="توضیحات تعامل را وارد کنید..." style="resize: vertical;"></textarea>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- تب تاریخچه تعاملات -->
+                <div class="interaction-tab-panel" data-panel="history" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                        <span style="color: #6C7293; font-size: 13px;" id="historyTotal">۰ تعامل</span>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn-excel" id="exportInteractionsExcel" style="padding: 6px 14px; font-size: 12px; border-color: rgba(33, 150, 243, 0.3); color: #2196F3;">
+                                <i class="fas fa-file-excel"></i> خروجی اکسل
+                            </button>
+                            <button class="btn-delete" id="clearAllInteractions" style="
+                                padding: 6px 14px; 
+                                font-size: 12px; 
+                                background: rgba(239,68,68,0.1);
+                                border: 1px solid rgba(239,68,68,0.3);
+                                color: #EF4444;
+                                border-radius: 10px;
+                                cursor: pointer;
+                                font-family: 'Vazirmatn', sans-serif;
+                                transition: all 0.3s ease;
+                            ">
+                                <i class="fas fa-trash"></i> پاک کردن همه
+                            </button>
+                        </div>
+                    </div>
+                    <div id="interactionsHistoryList">
+                        <div style="text-align: center; padding: 30px; color: #6C7293;">
+                            <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #6366F1;"></i>
+                            <p style="margin-top: 10px;">در حال بارگذاری...</p>
+                        </div>
+                    </div>
+                    <!-- صفحه‌بندی تاریخچه -->
+                    <div class="table-pagination" id="historyPagination">
+                        <div class="pagination-info" id="historyPaginationInfo">
+                            نمایش ۰ تا ۰ از ۰ تعامل
+                        </div>
+                        <div class="pagination-buttons" id="historyPaginationButtons">
+                            <!-- با جاوااسکریپت ساخته می‌شود -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="modal-footer" id="interactionModalFooter" style="justify-content: flex-end; border-top: 1px solid #2D3150;">
+            <button type="button" class="btn-cancel" id="cancelInteractionModal">بستن</button>
+            <button type="submit" class="btn-save" id="interactionSubmitBtn" form="interactionForm">
+                <i class="fas fa-save"></i>
+                <span id="interactionSubmitText">ثبت تعامل</span>
+            </button>
+        </div>
+    </div>
+</div>

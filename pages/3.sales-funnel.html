@@ -1,0 +1,62 @@
+<!-- pages/3.sales-funnel.html -->
+<div class="stats-grid" id="funnelStats">
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #6366F1;"><i class="fas fa-users"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">کل مشتریان</span>
+            <span class="stat-value" id="funnelTotal">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #FF9800;"><i class="fas fa-clock"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">در حال پیگیری</span>
+            <span class="stat-value" id="funnelActive">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #4CAF50;"><i class="fas fa-trophy"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">فروش موفق</span>
+            <span class="stat-value" id="funnelWon">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #F44336;"><i class="fas fa-times-circle"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">باخت</span>
+            <span class="stat-value" id="funnelLost">۰</span>
+        </div>
+    </div>
+</div>
+
+<div class="funnel-container">
+    <div class="funnel-header">
+        <div class="funnel-title">
+            <i class="fas fa-funnel-dollar" style="color: #6366F1;"></i>
+            <span>قیف فروش</span>
+            <span class="funnel-badge" id="funnelTotalCustomers">۰</span>
+        </div>
+        <div class="funnel-actions">
+            <button class="funnel-btn" id="funnelRefresh" title="بروزرسانی">
+                <i class="fas fa-sync"></i> بروزرسانی
+            </button>
+        </div>
+    </div>
+
+    <div class="funnel-stages" id="funnelStages"></div>
+</div>
+
+<!-- مودال جزئیات مشتری در قیف -->
+<div class="modal-overlay" id="funnelCustomerModal">
+    <div class="modal-container modal-details">
+        <div class="modal-header">
+            <h2><i class="fas fa-user"></i> <span id="funnelCustomerName">مشتری</span></h2>
+            <button class="modal-close" id="closeFunnelCustomer"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" id="funnelCustomerContent"></div>
+        <div class="details-footer">
+            <button class="btn-close-details" id="closeFunnelCustomerBtn">بستن</button>
+        </div>
+    </div>
+</div>

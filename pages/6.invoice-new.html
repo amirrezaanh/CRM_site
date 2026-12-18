@@ -1,0 +1,262 @@
+<!-- pages/6.invoice-new.html -->
+<div class="invoice-container">
+    
+    <!-- ============================================ -->
+    <!-- بخش اول: اطلاعات اصلی فاکتور                  -->
+    <!-- ============================================ -->
+    <div class="invoice-section">
+        <div class="invoice-section-title">
+            <i class="fas fa-file-invoice"></i> اطلاعات فاکتور
+        </div>
+        <div class="invoice-form-grid">
+            <!-- طرف حساب -->
+            <div class="form-group">
+                <label>طرف حساب <span class="required">*</span></label>
+                <select id="invoiceCustomer" class="invoice-select" required>
+                    <option value="">انتخاب مشتری...</option>
+                </select>
+            </div>
+            
+            <!-- شماره فاکتور (اتومات - عددی) -->
+            <div class="form-group">
+                <label>شماره فاکتور</label>
+                <input type="text" id="invoiceNumber" class="invoice-input" readonly style="background:rgba(255,255,255,0.03);color:#6C7293;">
+            </div>
+            
+            <!-- تاریخ فاکتور -->
+            <div class="form-group">
+                <label>تاریخ فاکتور <span class="required">*</span></label>
+                <input type="text" id="invoiceDate" class="invoice-input persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" required>
+            </div>
+            
+            <!-- ویزیتور -->
+            <div class="form-group">
+                <label>ویزیتور</label>
+                <input type="text" id="invoiceVisitor" class="invoice-input" placeholder="نام ویزیتور">
+            </div>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- بخش دوم: اطلاعات ارسال (اختیاری)             -->
+    <!-- ============================================ -->
+    <div class="invoice-section">
+        <div class="invoice-section-title">
+            <i class="fas fa-truck"></i> اطلاعات ارسال
+            <span style="font-size:12px;color:#6C7293;font-weight:400;">(اختیاری)</span>
+        </div>
+        <div class="invoice-form-grid">
+            <div class="form-group">
+                <label>استان ارسال</label>
+                <select id="invoiceShippingProvince" class="invoice-select">
+                    <option value="">انتخاب استان...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>شهر ارسال</label>
+                <select id="invoiceShippingCity" class="invoice-select">
+                    <option value="">انتخاب شهر...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>تلفن ارسال</label>
+                <input type="text" id="invoiceShippingPhone" class="invoice-input" placeholder="مثال: ۰۹۱۲۱۲۳۴۵۶۷">
+            </div>
+            <div class="form-group">
+                <label>آدرس ارسال</label>
+                <input type="text" id="invoiceShippingAddress" class="invoice-input" placeholder="آدرس کامل ارسال">
+            </div>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- بخش سوم: تنظیمات فاکتور                      -->
+    <!-- ============================================ -->
+    <div class="invoice-section">
+        <div class="invoice-section-title">
+            <i class="fas fa-sliders-h"></i> تنظیمات
+        </div>
+        
+        <!-- ردیف اول: نوع فاکتور -->
+        <div class="invoice-form-grid" style="margin-bottom:16px;">
+            <div class="form-group">
+                <label>نوع فاکتور <span class="required">*</span></label>
+                <select id="invoiceType" class="invoice-select" required>
+                    <option value="فروش">فروش</option>
+                    <option value="خرید">خرید</option>
+                    <option value="عمده">عمده</option>
+                </select>
+            </div>
+                <div class="form-group">
+                <label>تاریخ سررسید</label>
+                <input type="text" id="invoiceDueDate" class="invoice-input persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱">
+            </div>
+        </div>
+        
+        <!-- ردیف دوم: نوع تسویه (چک‌باکس‌های افقی) -->
+        <div class="invoice-form-grid">
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label>نوع تسویه <span class="required">*</span></label>
+                <div class="payment-methods" id="paymentMethods">
+                    <!-- نقد -->
+                    <div class="payment-method-item">
+                        <label class="payment-checkbox-label">
+                            <input type="checkbox" class="payment-checkbox" data-method="نقد" value="نقد">
+                            <span>نقد</span>
+                        </label>
+                        <input type="text" class="payment-amount" placeholder="مقدار" data-method="نقد">
+                    </div>
+                    
+                    <!-- چک -->
+                    <div class="payment-method-item">
+                        <label class="payment-checkbox-label">
+                            <input type="checkbox" class="payment-checkbox" data-method="چک" value="چک">
+                            <span>چک</span>
+                        </label>
+                        <input type="text" class="payment-amount" placeholder="مقدار" data-method="چک">
+                    </div>
+                    
+                    <!-- کارت به کارت -->
+                    <div class="payment-method-item">
+                        <label class="payment-checkbox-label">
+                            <input type="checkbox" class="payment-checkbox" data-method="کارت به کارت" value="کارت به کارت">
+                            <span>کارت به کارت</span>
+                        </label>
+                        <input type="text" class="payment-amount" placeholder="مقدار" data-method="کارت به کارت">
+                    </div>
+                    
+                    <!-- اعتباری -->
+                    <div class="payment-method-item">
+                        <label class="payment-checkbox-label">
+                            <input type="checkbox" class="payment-checkbox" data-method="اعتباری" value="اعتباری">
+                            <span>اعتباری</span>
+                        </label>
+                        <input type="text" class="payment-amount" placeholder="مقدار" data-method="اعتباری">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- بخش چهارم: انتخاب کالا                       -->
+    <!-- ============================================ -->
+    <div class="invoice-section">
+        <div class="invoice-section-title">
+            <i class="fas fa-boxes"></i> کالاها
+        </div>
+        
+        <!-- فرم افزودن کالا -->
+        <div class="invoice-item-form">
+            <div class="invoice-form-grid">
+                <div class="form-group">
+                    <label>نام کالا</label>
+                    <input type="text" id="itemName" class="invoice-input" placeholder="نام کالا">
+                </div>
+                <div class="form-group">
+                    <label>تعداد</label>
+                    <input type="text" id="itemQty" class="invoice-input" value="1">
+                </div>
+                <div class="form-group">
+                    <label>قیمت واحد (تومان)</label>
+                    <input type="text" id="itemPrice" class="invoice-input" value="0">
+                </div>
+                <div class="form-group">
+                    <label>تخفیف %</label>
+                    <input type="text" id="itemDiscount" class="invoice-input" value="0">
+                </div>
+                <div class="form-group" style="display:flex;">
+                    <button class="btn-add-item" id="addItemBtn">
+                        <i class="fas fa-plus"></i> افزودن کالا
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- جدول کالاها -->
+        <div class="invoice-items-table-container">
+            <table class="invoice-items-table">
+                <thead>
+                    <tr>
+                        <th>ردیف</th>
+                        <th>نام کالا</th>
+                        <th>تعداد</th>
+                        <th>قیمت واحد</th>
+                        <th>تخفیف %</th>
+                        <th>جمع</th>
+                        <th>عملیات</th>
+                    </tr>
+                </thead>
+                <tbody id="invoiceItemsBody">
+                    <tr>
+                        <td colspan="7" style="text-align:center;padding:30px;color:#6C7293;">
+                            <i class="fas fa-box-open" style="font-size:28px;display:block;margin-bottom:10px;color:#1E2130;"></i>
+                            هیچ کالایی افزوده نشده است
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- بخش پنجم: آمار و جمع‌بندی فاکتور             -->
+    <!-- ============================================ -->
+    <div class="invoice-summary">
+        <div class="invoice-summary-item">
+            <span class="summary-label">تعداد کل کالاها</span>
+            <span class="summary-value" id="summaryTotalItems">۰</span>
+        </div>
+        <div class="invoice-summary-item">
+            <span class="summary-label">جمع تخفیف‌ها</span>
+            <span class="summary-value" id="summaryTotalDiscount">۰ تومان</span>
+        </div>
+        <div class="invoice-summary-item">
+            <span class="summary-label">جمع کل</span>
+            <span class="summary-value" id="summaryTotalPrice">۰ تومان</span>
+        </div>
+        <div class="invoice-summary-item" style="background:rgba(99,102,241,0.1);border-color:#6366F1;">
+            <span class="summary-label" style="color:#6366F1;">قابل پرداخت</span>
+            <span class="summary-value" style="color:#6366F1;font-size:22px;" id="summaryGrandTotal">۰ تومان</span>
+        </div>
+    </div>
+
+    <!-- ✅ اضافه کردن بخش تخفیف کل -->
+    <div class="invoice-section" style="border-bottom: none; margin-bottom: 0; padding-bottom: 0;">
+        <div class="invoice-section-title">
+            <i class="fas fa-percent"></i> تخفیف کل
+        </div>
+        <div class="invoice-form-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+            <div class="form-group">
+                <label>تخفیف کل (تومان)</label>
+                <input type="text" id="invoiceTotalDiscount" class="invoice-input" value="۰" placeholder="مثال: ۱۰۰۰۰۰">
+            </div>
+            <div class="form-group">
+                <label>مبلغ پس از تخفیف</label>
+                <input type="text" id="invoiceAfterDiscount" class="invoice-input" readonly style="background:rgba(255,255,255,0.03);color:#6C7293;">
+            </div>
+            <div class="form-group">
+                <label>قابل پرداخت نهایی</label>
+                <input type="text" id="invoiceFinalTotal" class="invoice-input" readonly style="background:rgba(255,255,255,0.03);color:#6366F1;font-weight:700;">
+            </div>
+        </div>
+    </div>
+    
+    <!-- ============================================ -->
+    <!-- بخش ششم: دکمه‌های عملیاتی                    -->
+    <!-- ============================================ -->
+    <div class="invoice-actions">
+        <button class="invoice-btn btn-save-invoice" id="saveInvoiceBtn">
+            <i class="fas fa-save"></i> ذخیره فاکتور
+        </button>
+        <button class="invoice-btn btn-new-invoice" id="newInvoiceBtn">
+            <i class="fas fa-plus"></i> فاکتور جدید
+        </button>
+        <button class="invoice-btn btn-print" id="printInvoiceBtn">
+            <i class="fas fa-print"></i> چاپ
+        </button>
+        <button class="invoice-btn btn-sms" id="smsInvoiceBtn">
+            <i class="fas fa-sms"></i> ارسال SMS
+        </button>
+    </div>
+</div>

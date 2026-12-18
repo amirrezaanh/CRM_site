@@ -1,0 +1,265 @@
+<!-- ============================================ -->
+<!-- صفحه پیگیری‌های امروز                        -->
+<!-- ============================================ -->
+
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #6366F1;">
+            <i class="fas fa-calendar-day"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">تسک‌های امروز</span>
+            <span class="stat-value" id="todayTasksCount">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #4CAF50;">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">انجام شده امروز</span>
+            <span class="stat-value" id="todayCompletedCount">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #F44336;">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">تسک‌های دیرکرد</span>
+            <span class="stat-value" id="overdueTasksCount">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #FF9800;">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-title">در انتظار</span>
+            <span class="stat-value" id="pendingTasksCount">۰</span>
+        </div>
+    </div>
+</div>
+
+<!-- ✅ فیلترها - دقیقاً مشابه بخش مشتریان -->
+<div class="customers-filters">
+    <div class="filters-row">
+        
+        <!-- ردیف 1: جستجوی عنوان تسک - تمام عرض -->
+        <div class="filter-group filter-search">
+            <label>جستجوی عنوان تسک</label>
+            <div class="filter-input">
+                <input type="text" placeholder="جستجوی عنوان تسک..." id="taskSearchKeyword">
+            </div>
+        </div>
+        
+        <!-- ردیف 2: وضعیت، نوع پیگیری، اولویت (3 ستونه) -->
+        <div class="filters-grid">
+            <div class="filter-group">
+                <label>وضعیت</label>
+                <select id="taskFilterStatus">
+                    <option value="all">همه</option>
+                    <option value="pending" selected>در انتظار</option>
+                    <option value="completed">انجام شده</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>نوع پیگیری</label>
+                <select id="taskFilterType">
+                    <option value="all">همه</option>
+                    <option value="تماس">تماس</option>
+                    <option value="واتساپ">واتساپ</option>
+                    <option value="پیامک">پیامک</option>
+                    <option value="جلسه">جلسه</option>
+                    <option value="حضوری">حضوری</option>
+                    <option value="پیش فاکتور">پیش فاکتور</option>
+                    <option value="پرداخت">پرداخت</option>
+                    <option value="سایر">سایر</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>اولویت</label>
+                <select id="taskFilterPriority">
+                    <option value="all">همه</option>
+                    <option value="4">فوری</option>
+                    <option value="3">مهم</option>
+                    <option value="2">عادی</option>
+                    <option value="1">کم</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- ردیف 3: از تاریخ، تا تاریخ (2 ستونه) + دکمه‌ها -->
+        <div class="filters-grid" style="grid-template-columns: 1fr 1fr;">
+            <div class="filter-group">
+                <label>از تاریخ (موعد)</label>
+                <input type="text" id="taskFilterDateFrom" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱">
+            </div>
+            
+            <div class="filter-group">
+                <label>تا تاریخ (موعد)</label>
+                <input type="text" id="taskFilterDateTo" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۱۲/۲۹">
+            </div>
+        </div>
+        
+        <!-- ردیف 4: دکمه‌ها (سمت راست) -->
+        <div class="filter-btn-group">
+            <button class="search-btn" id="taskSearchBtn">
+                <i class="fas fa-search"></i>
+                فیلتر
+            </button>
+            <button class="reset-btn" id="taskResetBtn">
+                <i class="fas fa-undo"></i>
+                ریست
+            </button>
+        </div>
+        
+    </div>
+</div>
+
+<!-- هدر جدول -->
+<div class="table-header">
+    <div class="table-header-left">
+        <span class="table-title">لیست پیگیری‌ها</span>
+        <span class="table-count" id="tasksCount">۰</span>
+    </div>
+    <div class="table-header-right">
+        <button class="btn-excel" id="btnExportTasksExcel" style="border-color: rgba(33, 150, 243, 0.3); color: #2196F3;">
+            <i class="fas fa-file-excel"></i>
+            خروجی اکسل
+        </button>
+    </div>
+</div>
+
+<!-- لیست تسک‌ها -->
+<div class="table-container">
+    <div id="tasksListContainer" style="padding: 16px;">
+        <div style="text-align: center; padding: 40px; color: #6C7293;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 28px; color: #6366F1;"></i>
+            <p style="margin-top: 12px;">در حال بارگذاری...</p>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- ✅ مودال ویرایش تسک                          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="editTaskModal">
+    <div class="modal-container modal-large">
+        <div class="modal-header">
+            <h2><i class="fas fa-edit" style="color: #6366F1;"></i> <span id="editTaskModalTitle">ویرایش تسک</span></h2>
+            <button class="modal-close" id="closeEditTaskModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <form id="editTaskForm" class="modal-form">
+            <div class="modal-body">
+                <input type="hidden" id="editTaskId" value="" />
+                
+                <!-- اطلاعات مشتری -->
+                <div style="background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.15); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <span style="color: #6366F1; font-size: 13px; font-weight: 600;">
+                            <i class="fas fa-user" style="margin-left: 6px;"></i>
+                            مشتری:
+                        </span>
+                        <span id="editTaskCustomerName" style="color: #FFFFFF; font-weight: 600; font-size: 14px;">-</span>
+                        <span style="color: #6C7293; font-size: 12px;">|</span>
+                        <span style="color: #6C7293; font-size: 12px;">
+                            <i class="fas fa-phone" style="margin-left: 4px;"></i>
+                            <span id="editTaskCustomerPhone">-</span>
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۱: عنوان تسک -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>عنوان تسک <span class="required">*</span></label>
+                        <input type="text" id="editTaskTitle" placeholder="عنوان تسک را وارد کنید" required />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۲: نوع پیگیری و اولویت -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>نوع پیگیری <span class="required">*</span></label>
+                        <select id="editTaskType" required>
+                            <option value="">انتخاب نوع...</option>
+                            <option value="تماس">تماس</option>
+                            <option value="واتساپ">واتساپ</option>
+                            <option value="پیامک">پیامک</option>
+                            <option value="جلسه">جلسه</option>
+                            <option value="حضوری">حضوری</option>
+                            <option value="پیش فاکتور">پیش فاکتور</option>
+                            <option value="پرداخت">پرداخت</option>
+                            <option value="سایر">سایر</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>اولویت <span class="required">*</span></label>
+                        <select id="editTaskPriority" required>
+                            <option value="1">کم</option>
+                            <option value="2">عادی</option>
+                            <option value="3" selected>مهم</option>
+                            <option value="4">فوری</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- ردیف ۳: موعد انجام و یادآور -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>موعد انجام <span class="required">*</span></label>
+                        <input type="text" id="editTaskDueDate" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" required />
+                    </div>
+                    <div class="form-group">
+                        <label>یادآور</label>
+                        <input type="text" id="editTaskReminder" class="persian-date-input" placeholder="مثال: ۱۴۰۳/۰۱/۰۱" />
+                    </div>
+                </div>
+                
+                <!-- ردیف ۴: یادداشت -->
+                <div class="form-row form-row-full">
+                    <div class="form-group">
+                        <label>یادداشت</label>
+                        <textarea id="editTaskNote" rows="3" placeholder="توضیحات تکمیلی تسک..." style="resize: vertical;"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" id="cancelEditTaskModal">انصراف</button>
+                <button type="submit" class="btn-save" id="editTaskSubmitBtn">
+                    <i class="fas fa-save"></i>
+                    <span>ویرایش تسک</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- ✅ مودال جزئیات تسک                          -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="taskDetailModal">
+    <div class="modal-container modal-details">
+        <div class="modal-header">
+            <h2><i class="fas fa-info-circle" style="color: #6366F1;"></i> جزئیات تسک</h2>
+            <button class="modal-close" id="closeTaskDetailModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="taskDetailContent">
+            <!-- توسط جاوااسکریپت پر می‌شود -->
+        </div>
+        <div class="modal-footer details-footer">
+            <button class="btn-close-details" id="closeTaskDetailBtn">
+                <i class="fas fa-times"></i> بستن
+            </button>
+        </div>
+    </div>
+</div>

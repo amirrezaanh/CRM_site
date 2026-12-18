@@ -1,0 +1,52 @@
+<!-- <div style="background: #131626; border-radius: 16px; padding: 40px; border: 1px solid #1E2130; text-align: center; margin-top: 20px;">
+    <i class="fas fa-calendar-days" style="font-size: 48px; color: #6366F1; display: block; margin-bottom: 15px;"></i>
+    <p style="color: #6C7293; font-size: 16px;">صفحه <strong style="color: #FFFFFF;">تقویم بصری</strong> در حال توسعه است...</p>
+    <p style="color: #4A4D6A; font-size: 13px; margin-top: 8px;">به زودی اضافه می‌شود</p>
+</div> -->
+
+
+<div class="stats-grid" id="calendarStats">
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #6366F1;"><i class="fas fa-tasks"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">کل یادداشت‌ها</span>
+            <span class="stat-value" id="statTotal">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #4CAF50;"><i class="fas fa-check-circle"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">انجام شده</span>
+            <span class="stat-value" id="statDone">۰</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #FF9800;"><i class="fas fa-chart-line"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">درصد پیشرفت</span>
+            <span class="stat-value" id="statProgress">۰%</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon" style="color: #F44336;"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="stat-info">
+            <span class="stat-title">بحرانی + مهم</span>
+            <span class="stat-value" id="statHigh">۰</span>
+        </div>
+    </div>
+</div>
+
+<div class="calendar-container">
+    <div class="calendar-header">
+        <div class="calendar-title"><i class="fas fa-calendar-alt" style="color: #6366F1; margin-left: 10px;"></i>تقویم یادداشت‌ها</div>
+        <div class="calendar-nav">
+            <button id="calPrevMonth" class="calendar-nav-btn"><i class="fas fa-chevron-right"></i></button>
+            <span class="calendar-month-name" id="calMonthName"></span>
+            <button id="calNextMonth" class="calendar-nav-btn"><i class="fas fa-chevron-left"></i></button>
+        </div>
+        <button class="calendar-add-btn" id="calAddNoteBtn"><i class="fas fa-plus"></i> یادداشت جدید</button>
+    </div>
+    <div class="calendar-weekdays"><div>ش</div><div>ی</div><div>د</div><div>س</div><div>چ</div><div>پ</div><div>ج</div></div>
+    <div class="calendar-days" id="calDaysContainer"></div>
+</div>
+
