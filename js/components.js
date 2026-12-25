@@ -1424,12 +1424,17 @@ export async function loadUsersTable() {
             const roleName = roleMap[user.role] || user.role;
             const fullName = user.full_name || '-';
             const lastLogin = user.last_login || '-';
+            const parentUser = users.find(u => u.id === user.parent_id);
+            const parentLabel = user.role === 'admin'
+                ? '—'
+                : (parentUser ? escapeHtml(parentUser.full_name) : '<span style="color:#EF4444;">تعیین نشده</span>');
 
             return `
                 <tr data-user-id="${user.id}">
                     <td style="color:#FFFFFF;font-weight:500;">${fullName}</td>
                     <td>${user.username}</td>
                     <td><span class="representative-badge">${roleName}</span></td>
+                    <td>${parentLabel}</td>
                     <td>
                         <span class="status-badge ${isActive ? 'won' : 'lost'}">
                             ${isActive ? 'فعال' : 'غیرفعال'}
@@ -1545,6 +1550,7 @@ export function setupUserModal() {
         try {
             const data = { full_name: fullName, username, role };
             if (password) data.password = password;
+            data.parent_id = parseInt(document.getElementById('userParent').value) || null;
 
             const url = isEdit ? `/api/auth/users/${editId}` : '/api/auth/users';
             const method = isEdit ? 'PUT' : 'POST';
@@ -1563,7 +1569,6 @@ export function setupUserModal() {
             toast.success(isEdit ? 'کاربر با موفقیت ویرایش شد' : 'کاربر با موفقیت ایجاد شد');
             modalManager.close();
             await loadUsersTable();
-            data.parent_id = parseInt(document.getElementById('userParent').value) || null;
 
         } catch (error) {
             toast.error('خطا: ' + error.message);
@@ -1581,7 +1586,11 @@ export function setupUserModal() {
         document.getElementById('userPassword').required = true;
         document.getElementById('passwordRequired').textContent = '*';
         document.getElementById('userRole').onchange = function(){ loadSupervisors(this.value); };
-        loadSupervisors('marketer'); document.getElementById('userRole').disabled = !auth.isAdmin;
+        const roleSel = document.getElementById('userRole');
+        roleSel.disabled = !auth.isAdmin;
+        if (!auth.isAdmin) roleSel.value = 'marketer';
+        roleSel.onchange = function () { loadSupervisors(this.value); };
+        loadSupervisors(roleSel.value);
         modalManager.open();
     });
 }
@@ -1605,8 +1614,8 @@ export async function openEditUserModal(id) {
         document.getElementById('userPassword').required = false;
         document.getElementById('passwordRequired').textContent = '(اختیاری)';
         document.getElementById('userRole').value = user.role;
-        loadSupervisors(user.role, user.parent_id);
-        document.getElementById('userRole').disabled = !auth.isAdmin;
+        document.getElementById('userRole').onchange = function () { loadSupervisors(this.value); };
+        await loadSupervisors(user.role, user.parent_id);
 
         window.__userModalManager.open();
 
@@ -2380,15 +2389,53 @@ async function saveUserPermissions() {
 async function loadSupervisors(role, selectedId) {
     const group = document.getElementById('userParentGroup');
     const sel = document.getElementById('userParent');
-    if (role === 'admin') { group.style.display = 'none'; sel.innerHTML = ''; return; }
+    if (!group || !sel) return;
+
+    if (role === 'admin') {
+        group.style.display = 'none';
+        sel.innerHTML = '<option value="">—</option>';
+        sel.value = '';
+        return;
+    }
+
     group.style.display = '';
-    sel.innerHTML = '<option value="">انتخاب بالاسری...</option>';
-    const res = await fetch(`/api/auth/supervisors?role=${role}`, { headers: auth.getHeaders() });
-    if (res.ok) (await res.json()).forEach(u => {
-        const o = document.createElement('option');
-        o.value = u.id; o.textContent = `${u.full_name} (${u.username})`;
-        sel.appendChild(o);
-    });
-    if (selectedId) sel.value = selectedId;
-    sel.disabled = !auth.isAdmin;
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">در حال بارگذاری...</option>';
+
+    try {
+        const res = await fetch(`/api/auth/supervisors?role=${encodeURIComponent(role)}`, {
+            headers: auth.getHeaders()
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            sel.innerHTML = '<option value="">خطا در دریافت لیست</option>';
+            toast.error(err.detail || `خطا ${res.status} در دریافت بالاسری‌ها`);
+            return;
+        }
+
+        const list = await res.json();
+        sel.innerHTML = '<option value="">انتخاب بالاسری...</option>';
+
+        if (!list.length) {
+            const need = role === 'manager' ? 'مدیر کل' : 'مدیر';
+            sel.innerHTML = `<option value="">ابتدا یک ${need} بسازید</option>`;
+            toast.warning(`هیچ ${need} فعالی وجود ندارد. اول یک ${need} بساز.`);
+            return;
+        }
+
+        list.forEach(u => {
+            const o = document.createElement('option');
+            o.value = u.id;
+            o.textContent = `${u.full_name} (${u.username})`;
+            sel.appendChild(o);
+        });
+
+        if (selectedId) sel.value = String(selectedId);
+        sel.disabled = !auth.isAdmin;
+
+    } catch (e) {
+        sel.innerHTML = '<option value="">خطا در ارتباط با سرور</option>';
+        toast.error('خطا در دریافت لیست بالاسری‌ها');
+    }
 }
