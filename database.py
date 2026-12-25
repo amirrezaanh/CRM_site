@@ -11,7 +11,10 @@ def get_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
-
+def _in(vals):
+    vals = list(vals or [])
+    if not vals: return "NULL", []
+    return ",".join("?" * len(vals)), vals
 
 def init_database():
     """ایجاد/بررسی تمام جدول‌های دیتابیس (اجرای ایمن و تکراری)"""
@@ -230,7 +233,8 @@ def init_database():
         'is_active': 'INTEGER DEFAULT 1',
         'last_login': 'TEXT',
         'updated_at': 'TEXT',
-        'permissions': "TEXT DEFAULT '[]'"   # ✅ لیست دسترسی‌ها (JSON)
+        'permissions': "TEXT DEFAULT '[]'",   # ✅ لیست دسترسی‌ها (JSON)
+        'parent_id': 'INTEGER'   # ✅ بالاسری
     }
     
     for col_name, col_type in columns_to_add.items():
@@ -291,14 +295,15 @@ def get_all_customers():
     return [dict(row) for row in results]
 
 
-def get_customer_by_id(customer_id):
-    """دریافت یک مشتری با آیدی"""
-    conn = get_connection()
-    cursor = conn.cursor()
+def get_customer_by_id(customer_id, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
     cursor.execute("SELECT * FROM customers WHERE id = ?", (customer_id,))
-    result = cursor.fetchone()
-    conn.close()
-    return dict(result) if result else None
+    result = cursor.fetchone(); conn.close()
+    if not result: return None
+    row = dict(result)
+    if scope is not None and row.get('representative') not in scope['usernames']:
+        return None
+    return row
 
 
 def add_customer(data):
@@ -391,53 +396,26 @@ def get_customers_count():
     return result['count'] if result else 0
 
 
-def search_customers(name=None, phone=None, product=None, date_from=None, date_to=None):
-    """جستجوی مشتریان با فیلتر تاریخ"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    query = "SELECT * FROM customers WHERE 1=1"
-    params = []
-    
+def search_customers(name=None, phone=None, product=None, date_from=None, date_to=None, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    query = "SELECT * FROM customers WHERE 1=1"; params = []
+    if scope is not None:
+        ph, vals = _in(scope['usernames']); query += f" AND representative IN ({ph})"; params.extend(vals)
     if name:
-        query += " AND (first_name LIKE ? OR last_name LIKE ?)"
-        params.extend([f'%{name}%', f'%{name}%'])
-    
+        query += " AND (first_name LIKE ? OR last_name LIKE ?)"; params.extend([f'%{name}%', f'%{name}%'])
     if phone:
-        query += " AND phone LIKE ?"
-        params.append(f'%{phone}%')
-    
+        query += " AND phone LIKE ?"; params.append(f'%{phone}%')
     if product:
-        query += " AND product LIKE ?"
-        params.append(f'%{product}%')
-    
-    # ✅ فیلتر تاریخ اصلاح شده
+        query += " AND product LIKE ?"; params.append(f'%{product}%')
     if date_from:
-        # تبدیل اعداد فارسی به انگلیسی
-        date_from = date_from.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3')
-        date_from = date_from.replace('۴','4').replace('۵','5').replace('۶','6').replace('۷','7')
-        date_from = date_from.replace('۸','8').replace('۹','9')
-        date_from = date_from.replace('/', '-')
-        # تبدیل به عدد برای مقایسه
-        date_from_num = int(date_from.replace('-', ''))
-        query += " AND REPLACE(date, '-', '') >= ?"
-        params.append(str(date_from_num))
-    
+        date_from = str(date_from).replace('/', '-')
+        query += " AND REPLACE(date, '-', '') >= ?"; params.append(str(int(date_from.replace('-', ''))))
     if date_to:
-        date_to = date_to.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3')
-        date_to = date_to.replace('۴','4').replace('۵','5').replace('۶','6').replace('۷','7')
-        date_to = date_to.replace('۸','8').replace('۹','9')
-        date_to = date_to.replace('/', '-')
-        date_to_num = int(date_to.replace('-', ''))
-        query += " AND REPLACE(date, '-', '') <= ?"
-        params.append(str(date_to_num))
-    
+        date_to = str(date_to).replace('/', '-')
+        query += " AND REPLACE(date, '-', '') <= ?"; params.append(str(int(date_to.replace('-', ''))))
     query += " ORDER BY id DESC"
-    
-    cursor.execute(query, params)
-    results = cursor.fetchall()
-    conn.close()
-    return [dict(row) for row in results]
+    cursor.execute(query, params); results = cursor.fetchall(); conn.close()
+    return [dict(r) for r in results]
 
 
 
@@ -593,167 +571,91 @@ def update_customer_status(customer_id, new_status):
     conn.commit()
     conn.close()
 
-def get_customers_by_status(status=None):
-    """دریافت مشتریان بر اساس وضعیت"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    
+def get_customers_by_status(status=None, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    query = "SELECT * FROM customers WHERE 1=1"; params = []
+    if scope is not None:
+        ph, vals = _in(scope['usernames']); query += f" AND representative IN ({ph})"; params.extend(vals)
     if status:
-        cursor.execute("SELECT * FROM customers WHERE status = ? ORDER BY id DESC", (status,))
-    else:
-        cursor.execute("SELECT * FROM customers ORDER BY id DESC")
-    
-    results = cursor.fetchall()
-    conn.close()
-    return [dict(row) for row in results]
+        query += " AND status = ?"; params.append(status)
+    query += " ORDER BY id DESC"
+    cursor.execute(query, params); results = cursor.fetchall(); conn.close()
+    return [dict(r) for r in results]
 
-def get_funnel_stats():
-    """دریافت آمار قیف فروش"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    stages = ['جدید', 'تماس اولیه', 'نیازسنجی شده', 'پیگیری', 'پیش فاکتور ارسال شده', 'در انتظار پرداخت', 'فروش موفق', 'باخت']
+def get_funnel_stats(scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    stages = ['جدید','تماس اولیه','نیازسنجی شده','پیگیری','پیش فاکتور ارسال شده','در انتظار پرداخت','فروش موفق','باخت']
+    extra, extra_p = "", []
+    if scope is not None:
+        ph, vals = _in(scope['usernames']); extra = f" AND representative IN ({ph})"; extra_p = vals
     stats = {}
-    
     for stage in stages:
-        cursor.execute("SELECT COUNT(*) as count, COALESCE(SUM(price), 0) as total FROM customers WHERE status = ?", (stage,))
-        result = cursor.fetchone()
-        stats[stage] = {
-            'count': result['count'] if result else 0,
-            'total': result['total'] if result else 0
-        }
-    
-    conn.close()
-    return stats
+        cursor.execute(f"SELECT COUNT(*) as count, COALESCE(SUM(price),0) as total FROM customers WHERE status = ?{extra}", [stage]+extra_p)
+        r = cursor.fetchone()
+        stats[stage] = {'count': r['count'] if r else 0, 'total': r['total'] if r else 0}
+    conn.close(); return stats
 
 # ============================================
 # جدول فاکتورها
 # ============================================
 
-def get_tasks_by_customer(customer_id):
-    """دریافت تسک‌های یک مشتری"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute('''
-        SELECT t.*, 
-               c.first_name, 
-               c.last_name,
-               (c.first_name || ' ' || c.last_name) as customer_name
-        FROM tasks t
-        LEFT JOIN customers c ON t.customer_id = c.id
-        WHERE t.customer_id = ?
-        ORDER BY t.due_date ASC, t.priority DESC
-    ''', (customer_id,))
-    results = cursor.fetchall()
-    conn.close()
-    return [dict(row) for row in results]
-
-def get_all_tasks(status=None, date_from=None, date_to=None):
-    """دریافت همه تسک‌ها با فیلتر"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    query = '''
-        SELECT t.*, 
-               c.first_name, 
-               c.last_name,
-               (c.first_name || ' ' || c.last_name) as customer_name,
-               c.phone as customer_phone
-        FROM tasks t
-        LEFT JOIN customers c ON t.customer_id = c.id
-        WHERE 1=1
-    '''
-    params = []
-    
-    if status:
-        query += " AND t.status = ?"
-        params.append(status)
-    
-    # ✅ فیلتر تاریخ برای due_date
-    if date_from:
-        date_from = str(date_from).replace('-', '/')
-        date_from_num = date_from.replace('/', '')
-        query += " AND REPLACE(t.due_date, '/', '') >= ?"
-        params.append(date_from_num)
-    
-    if date_to:
-        date_to = str(date_to).replace('-', '/')
-        date_to_num = date_to.replace('/', '')
-        query += " AND REPLACE(t.due_date, '/', '') <= ?"
-        params.append(date_to_num)
-    
+def get_tasks_by_customer(customer_id, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name
+        FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE t.customer_id = ?'''
+    params = [customer_id]
+    if scope is not None:
+        ph, vals = _in(scope['customer_ids']); query += f" AND t.customer_id IN ({ph})"; params.extend(vals)
     query += " ORDER BY t.due_date ASC, t.priority DESC"
-    
-    cursor.execute(query, params)
-    results = cursor.fetchall()
-    conn.close()
-    return [dict(row) for row in results]
+    cursor.execute(query, params); results = cursor.fetchall(); conn.close()
+    return [dict(r) for r in results]
 
-def get_today_tasks():
-    """
-    دریافت تسک‌های امروز بر اساس یادآور (reminder)
-    شامل:
-    1. تسک‌هایی که یادآور (reminder) <= امروز دارند (حتی اگر موعد در آینده باشد)
-    2. تسک‌هایی که یادآور ندارند اما موعد (due_date) <= امروز دارند
-    """
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    today_jalali = str(jdatetime.date.today()).replace('-', '/')
-    today_jalali_num = today_jalali.replace('/', '')
-    
-    # ✅ شرط اصلی: تسک‌های در انتظاری که:
-    # - یادآور دارند و یادآور <= امروز باشد
-    # - یا یادآور ندارند و موعد <= امروز باشد
-    query = '''
-        SELECT t.*, 
-               c.first_name, 
-               c.last_name,
-               (c.first_name || ' ' || c.last_name) as customer_name,
-               c.phone as customer_phone
-        FROM tasks t
-        LEFT JOIN customers c ON t.customer_id = c.id
-        WHERE t.status = 'pending'
-        AND (
-            -- شرط 1: یادآور دارد و یادآور <= امروز
-            (t.reminder IS NOT NULL AND t.reminder != '' AND REPLACE(t.reminder, '/', '') <= ?)
-            OR
-            -- شرط 2: یادآور ندارد و موعد <= امروز
-            ((t.reminder IS NULL OR t.reminder = '') AND REPLACE(t.due_date, '/', '') <= ?)
-        )
-        ORDER BY t.due_date ASC, t.priority DESC
-    '''
-    
-    cursor.execute(query, (today_jalali_num, today_jalali_num))
-    results = cursor.fetchall()
-    conn.close()
-    
-    return [dict(row) for row in results]
+def get_all_tasks(status=None, date_from=None, date_to=None, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name, c.phone as customer_phone
+        FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE 1=1'''
+    params = []
+    if scope is not None:
+        ph, vals = _in(scope['customer_ids']); query += f" AND t.customer_id IN ({ph})"; params.extend(vals)
+    if status:
+        query += " AND t.status = ?"; params.append(status)
+    if date_from:
+        query += " AND REPLACE(t.due_date, '/', '') >= ?"; params.append(str(date_from).replace('-', '').replace('/', ''))
+    if date_to:
+        query += " AND REPLACE(t.due_date, '/', '') <= ?"; params.append(str(date_to).replace('-', '').replace('/', ''))
+    query += " ORDER BY t.due_date ASC, t.priority DESC"
+    cursor.execute(query, params); results = cursor.fetchall(); conn.close()
+    return [dict(r) for r in results]
 
+def get_today_tasks(scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    today_num = str(jdatetime.date.today()).replace('-', '').replace('/', '')
+    query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name, c.phone as customer_phone
+        FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id
+        WHERE t.status='pending' AND (
+            (t.reminder IS NOT NULL AND t.reminder != '' AND REPLACE(t.reminder,'/','') <= ?)
+            OR ((t.reminder IS NULL OR t.reminder='') AND REPLACE(t.due_date,'/','') <= ?))'''
+    params = [today_num, today_num]
+    if scope is not None:
+        ph, vals = _in(scope['customer_ids']); query += f" AND t.customer_id IN ({ph})"; params.extend(vals)
+    query += " ORDER BY t.due_date ASC, t.priority DESC"
+    cursor.execute(query, params); results = cursor.fetchall(); conn.close()
+    return [dict(r) for r in results]
 
-def get_pending_tasks():
-    """دریافت تسک‌های در انتظار"""
-    return get_all_tasks(status='pending')
+def get_pending_tasks(scope=None):
+    return get_all_tasks(status='pending', scope=scope)
 
-def get_task_by_id(task_id):
-    """دریافت یک تسک با آیدی"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute('''
-        SELECT t.*, 
-               c.first_name, 
-               c.last_name,
-               (c.first_name || ' ' || c.last_name) as customer_name,
-               c.phone as customer_phone,
-               c.city as customer_city,
-               c.status as customer_status
-        FROM tasks t
-        LEFT JOIN customers c ON t.customer_id = c.id
-        WHERE t.id = ?
-    ''', (task_id,))
-    result = cursor.fetchone()
-    conn.close()
-    return dict(result) if result else None
+def get_task_by_id(task_id, scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    cursor.execute('''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name,
+        c.phone as customer_phone, c.city as customer_city, c.status as customer_status
+        FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE t.id = ?''', (task_id,))
+    result = cursor.fetchone(); conn.close()
+    if not result: return None
+    row = dict(result)
+    if scope is not None and row.get('customer_id') not in scope['customer_ids']:
+        return None
+    return row
 
 def create_task(data):
     """ایجاد تسک جدید"""
@@ -853,36 +755,17 @@ def delete_task(task_id):
     conn.commit()
     conn.close()
 
-def get_tasks_stats():
-    """دریافت آمار تسک‌ها"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    today_jalali = str(jdatetime.date.today()).replace('-', '/')
-    today_jalali_num = today_jalali.replace('/', '')
-    
-    # کل تسک‌های در انتظار
-    cursor.execute("SELECT COUNT(*) as count FROM tasks WHERE status = 'pending'")
-    pending = cursor.fetchone()['count'] or 0
-    
-    # تسک‌های امروز (با مقایسه عددی - تاریخ شمسی)
-    cursor.execute("SELECT COUNT(*) as count FROM tasks WHERE REPLACE(due_date, '/', '') = ? AND status = 'pending'", (today_jalali_num,))
-    today_pending = cursor.fetchone()['count'] or 0
-    
-    # تسک‌های انجام شده امروز (با مقایسه تاریخ میلادی در completed_at)
-    today_miladi = str(jdatetime.date.today())
-    cursor.execute("SELECT COUNT(*) as count FROM tasks WHERE completed_at LIKE ?", (today_miladi + '%',))
-    today_completed = cursor.fetchone()['count'] or 0
-    
-    # تسک‌های دیرکرد (تاریخ کمتر از امروز - مقایسه عددی شمسی)
-    cursor.execute("SELECT COUNT(*) as count FROM tasks WHERE REPLACE(due_date, '/', '') < ? AND status = 'pending'", (today_jalali_num,))
-    overdue = cursor.fetchone()['count'] or 0
-    
+def get_tasks_stats(scope=None):
+    conn = get_connection(); cursor = conn.cursor()
+    today_num = str(jdatetime.date.today()).replace('-', '')
+    extra, extra_p = "", []
+    if scope is not None:
+        ph, vals = _in(scope['customer_ids']); extra = f" AND customer_id IN ({ph})"; extra_p = vals
+    def one(q, p):
+        r = cursor.execute(q, p).fetchone(); return r['count'] if r else 0
+    pending = one(f"SELECT COUNT(*) as count FROM tasks WHERE status='pending'{extra}", extra_p)
+    today_pending = one(f"SELECT COUNT(*) as count FROM tasks WHERE REPLACE(due_date,'/','') = ? AND status='pending'{extra}", [today_num]+extra_p)
+    today_completed = one(f"SELECT COUNT(*) as count FROM tasks WHERE completed_at LIKE ?{extra}", [str(jdatetime.date.today())+'%']+extra_p)
+    overdue = one(f"SELECT COUNT(*) as count FROM tasks WHERE REPLACE(due_date,'/','') < ? AND status='pending'{extra}", [today_num]+extra_p)
     conn.close()
-    
-    return {
-        'pending': pending,
-        'today_pending': today_pending,
-        'today_completed': today_completed,
-        'overdue': overdue
-    }
+    return {'pending': pending, 'today_pending': today_pending, 'today_completed': today_completed, 'overdue': overdue}

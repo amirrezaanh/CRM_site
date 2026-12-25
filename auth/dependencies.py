@@ -48,7 +48,7 @@ async def get_current_user(
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT id, username, full_name, role, is_active, permissions, last_login, created_at, updated_at FROM users WHERE username = ?",
+        "SELECT id, username, full_name, role, parent_id, is_active, permissions, last_login, created_at, updated_at FROM users WHERE username = ?",
         (username,)
     )
     user = cursor.fetchone()

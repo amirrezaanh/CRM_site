@@ -1563,6 +1563,7 @@ export function setupUserModal() {
             toast.success(isEdit ? 'کاربر با موفقیت ویرایش شد' : 'کاربر با موفقیت ایجاد شد');
             modalManager.close();
             await loadUsersTable();
+            data.parent_id = parseInt(document.getElementById('userParent').value) || null;
 
         } catch (error) {
             toast.error('خطا: ' + error.message);
@@ -1579,7 +1580,8 @@ export function setupUserModal() {
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').required = true;
         document.getElementById('passwordRequired').textContent = '*';
-        document.getElementById('userRole').value = 'marketer';
+        document.getElementById('userRole').onchange = function(){ loadSupervisors(this.value); };
+        loadSupervisors('marketer'); document.getElementById('userRole').disabled = !auth.isAdmin;
         modalManager.open();
     });
 }
@@ -1603,6 +1605,8 @@ export async function openEditUserModal(id) {
         document.getElementById('userPassword').required = false;
         document.getElementById('passwordRequired').textContent = '(اختیاری)';
         document.getElementById('userRole').value = user.role;
+        loadSupervisors(user.role, user.parent_id);
+        document.getElementById('userRole').disabled = !auth.isAdmin;
 
         window.__userModalManager.open();
 
@@ -2371,4 +2375,20 @@ async function saveUserPermissions() {
         btn.disabled = false;
         btn.innerHTML = orig;
     }
+}
+
+async function loadSupervisors(role, selectedId) {
+    const group = document.getElementById('userParentGroup');
+    const sel = document.getElementById('userParent');
+    if (role === 'admin') { group.style.display = 'none'; sel.innerHTML = ''; return; }
+    group.style.display = '';
+    sel.innerHTML = '<option value="">انتخاب بالاسری...</option>';
+    const res = await fetch(`/api/auth/supervisors?role=${role}`, { headers: auth.getHeaders() });
+    if (res.ok) (await res.json()).forEach(u => {
+        const o = document.createElement('option');
+        o.value = u.id; o.textContent = `${u.full_name} (${u.username})`;
+        sel.appendChild(o);
+    });
+    if (selectedId) sel.value = selectedId;
+    sel.disabled = !auth.isAdmin;
 }

@@ -10,6 +10,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str
+    parent_id: Optional[int] = None
     
     @validator('username')
     def validate_username(cls, v):
@@ -33,6 +34,7 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+    parent_id: Optional[int] = None
     
     @validator('role')
     def validate_role(cls, v):
@@ -71,6 +73,7 @@ class UserResponse(BaseModel):
     created_at: str
     updated_at: str
     permissions: List[str] = []
+    parent_id: Optional[int] = None
 
     class Config:
         from_attributes = True
