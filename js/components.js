@@ -1434,12 +1434,12 @@ export async function loadUsersTable() {
                     <td style="color:#FFFFFF;font-weight:500;">${fullName}</td>
                     <td>${user.username}</td>
                     <td><span class="representative-badge">${roleName}</span></td>
-                    <td>${parentLabel}</td>
                     <td>
                         <span class="status-badge ${isActive ? 'won' : 'lost'}">
                             ${isActive ? 'فعال' : 'غیرفعال'}
                         </span>
                     </td>
+                    <td>${parentLabel}</td>
                     <td style="font-size:12px;color:#6C7293;">${lastLogin}</td>
                     <td>
                         <div class="action-buttons">
