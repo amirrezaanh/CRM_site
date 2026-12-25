@@ -668,6 +668,62 @@ async function loadSalesTargetWidget() {
     const container = document.getElementById('salesTargetContent');
     if (!container) return;
     try {
+        // ✅ اگر مدیر کل است، فقط کسانی که به تارگت رسیدند را نشان بده
+        if (auth.isAdmin) {
+            const res = await fetch('/api/dashboard/targets/achieved', {
+                headers: auth.getHeaders()
+            });
+            if (!res.ok) throw new Error('خطا در دریافت تارگت');
+            const data = await res.json();
+
+            // حالت ۱: اصلاً تارگتی برای کسی تعریف نشده است
+            if (!data.has_any_target) {
+                container.innerHTML = `
+                    <div style="text-align:center;padding:24px 10px;color:#6C7293;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;">
+                        <div style="font-size:32px;margin-bottom:6px;">🎯</div>
+                        <div style="font-size:13px;">تارگتی برای کسی تعریف نکردید</div>
+                        <div style="font-size:11px;color:#4A4D6A;margin-top:4px;">از بخش تنظیمات کاربران تارگت را ثبت کنید</div>
+                    </div>`;
+                return;
+            }
+
+            // حالت ۲: تارگت تعریف شده اما هنوز کسی به آن نرسیده است
+            if (data.users.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align:center;padding:24px 10px;color:#6C7293;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;">
+                        <div style="font-size:32px;margin-bottom:6px;">⏳</div>
+                        <div style="font-size:13px;">هنوز کسی به تارگت نرسیده است</div>
+                        <div style="font-size:11px;color:#4A4D6A;margin-top:4px;">عملکرد کاربران در حال بررسی است</div>
+                    </div>`;
+                return;
+            }
+
+            // حالت ۳: نمایش لیست کسانی که به تارگت رسیده‌اند
+            let usersHtml = data.users.map(u => `
+                <div style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.2);border-radius:10px;padding:12px;margin-bottom:10px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <span style="color:#FFFFFF;font-size:13px;font-weight:700;">${u.full_name}</span>
+                        <span style="color:#4CAF50;font-size:11px;font-weight:700;">${toPersianDigits(u.percent)}٪</span>
+                    </div>
+                    <div style="height:7px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden;margin-bottom:6px;">
+                        <div style="width:${Math.min(u.percent, 100)}%;height:100%;background:#4CAF50;border-radius:4px;transition:width .6s ease;"></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#6C7293;">
+                        <span>تارگت: ${toPersianDigits(formatNumber(u.target))}</span>
+                        <span style="color:#4CAF50;">محقق‌شده: ${toPersianDigits(formatNumber(u.achieved))}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div style="max-height:300px;overflow-y:auto;padding-left:4px;">
+                    ${usersHtml}
+                </div>
+            `;
+            return;
+        }
+
+        // ✅ برای مدیر و بازاریاب، همان منطق قبلی (نمایش تارگت شخصی)
         const res = await fetch('/api/dashboard/target');
         if (!res.ok) throw new Error('خطا در دریافت تارگت');
         const t = await res.json();

@@ -996,3 +996,58 @@ async def get_dashboard_target(current_user: dict = Depends(get_current_user)):
         "days_total": days_total, "days_passed": days_passed, "days_left": days_left,
         "time_percent": time_percent, "status": st, "invoice_count": count
     }
+
+@app.get("/api/dashboard/targets/achieved")
+async def get_achieved_targets(current_user: dict = Depends(require_admin)):
+    conn = get_connection()
+    cursor = conn.cursor()
+    
+    # دریافت تمام کاربرانی که تارگت بزرگتر از صفر دارند
+    cursor.execute("SELECT id, full_name, username, sales_target, target_date, target_start FROM users WHERE sales_target > 0")
+    users = cursor.fetchall()
+    
+    achieved_users = []
+    has_any_target = len(users) > 0
+    
+    for u in users:
+        target = u['sales_target']
+        
+        # تابع کمکی برای تبدیل تاریخ شمسی به عدد صحیح مقایسه‌ای
+        def jnum(s):
+            if not s: return None
+            s = str(s).replace('-', '').replace('/', '')
+            return int(s) if s.isdigit() else None
+            
+        start_n = jnum(u.get('target_start'))
+        end_n = jnum(u.get('target_date'))
+        
+        # محاسبه فروش فقط برای مشتریان همین کاربر (representative)
+        where = " WHERE customer_id IN (SELECT id FROM customers WHERE representative = ?) AND is_returned = 0 AND is_cancelled = 0"
+        params = [u['username']]
+        
+        if start_n:
+            where += " AND CAST(REPLACE(REPLACE(date,'-',''),'/','') AS INTEGER) >= ?"
+            params.append(start_n)
+        if end_n:
+            where += " AND CAST(REPLACE(REPLACE(date,'-',''),'/','') AS INTEGER) <= ?"
+            params.append(end_n)
+            
+        cursor.execute(f"SELECT COALESCE(SUM(total_price),0) AS achieved FROM invoices{where}", params)
+        row = cursor.fetchone()
+        achieved = row['achieved'] or 0
+        
+        # فقط کسانی که به تارگت رسیده‌اند را به لیست اضافه کن
+        if achieved >= target:
+            achieved_users.append({
+                "full_name": u['full_name'],
+                "username": u['username'],
+                "target": target,
+                "achieved": achieved,
+                "percent": round(achieved * 100 / target) if target > 0 else 0
+            })
+            
+    conn.close()
+    return {
+        "has_any_target": has_any_target,
+        "users": achieved_users
+    }
