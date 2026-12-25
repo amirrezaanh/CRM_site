@@ -234,7 +234,10 @@ def init_database():
         'last_login': 'TEXT',
         'updated_at': 'TEXT',
         'permissions': "TEXT DEFAULT '[]'",   # ✅ لیست دسترسی‌ها (JSON)
-        'parent_id': 'INTEGER'   # ✅ بالاسری
+        'parent_id': 'INTEGER',   # ✅ بالاسری
+        'sales_target': 'INTEGER DEFAULT 0',   # ✅ مبلغ تارگت
+        'target_date': 'TEXT',                 # ✅ مهلت (اختیاری)
+        'target_start': 'TEXT'                 # ✅ شروع دوره (خودکار)
     }
     
     for col_name, col_type in columns_to_add.items():

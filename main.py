@@ -936,3 +936,63 @@ async def admin_test(current_user: dict = Depends(require_admin)):
 async def manager_test(current_user: dict = Depends(require_manager_or_admin)):
     """تست دسترسی مدیر یا مدیر کل"""
     return {"message": f"سلام {current_user['full_name']}، شما مدیر یا مدیر کل هستید!"}
+
+@app.get("/api/dashboard/target")
+async def get_dashboard_target(current_user: dict = Depends(get_current_user)):
+    conn = get_connection(); cursor = conn.cursor()
+    cursor.execute("SELECT full_name, sales_target, target_date, target_start FROM users WHERE id = ?",
+                   (current_user['id'],))
+    u = dict(cursor.fetchone())
+    target = u.get('sales_target') or 0
+    scope = build_scope(current_user)
+
+    def jnum(s):
+        if not s: return None
+        s = str(s).replace('-', '').replace('/', '')
+        return int(s) if s.isdigit() else None
+
+    start_n, end_n = jnum(u.get('target_start')), jnum(u.get('target_date'))
+    where, params = " WHERE is_returned = 0 AND is_cancelled = 0", []
+    if scope is not None:
+        ph, vals = sql_in(scope['customer_ids'])
+        where += f" AND customer_id IN ({ph})"; params += vals
+    if start_n:
+        where += " AND CAST(REPLACE(REPLACE(date,'-',''),'/','') AS INTEGER) >= ?"; params.append(start_n)
+    if end_n:
+        where += " AND CAST(REPLACE(REPLACE(date,'-',''),'/','') AS INTEGER) <= ?"; params.append(end_n)
+
+    row = cursor.execute(f"SELECT COALESCE(SUM(total_price),0) AS s, COUNT(*) AS c FROM invoices{where}", params).fetchone()
+    achieved, count = row['s'] or 0, row['c'] or 0
+    conn.close()
+
+    def to_g(s):
+        if not s: return None
+        p = str(s).replace('-', '/').split('/')
+        if len(p) != 3: return None
+        try: return jdatetime.date(int(p[0]), int(p[1]), int(p[2])).togregorian()
+        except Exception: return None
+
+    today = jdatetime.date.today().togregorian()
+    g_start, g_end = to_g(u.get('target_start')), to_g(u.get('target_date'))
+    days_total = days_passed = days_left = time_percent = None
+    if g_end:
+        days_left = (g_end - today).days
+        if g_start:
+            days_total = max((g_end - g_start).days, 1)
+            days_passed = min(max((today - g_start).days, 0), days_total)
+            time_percent = round(days_passed * 100 / days_total)
+
+    amount_percent = round(achieved * 100 / target) if target > 0 else 0
+    if target > 0 and achieved >= target: st = 'achieved'
+    elif days_left is not None and days_left < 0: st = 'expired'
+    elif time_percent is not None and amount_percent < time_percent: st = 'behind'
+    else: st = 'on_track'
+
+    return {
+        "has_target": target > 0, "user_name": u.get('full_name'),
+        "target": target, "achieved": achieved, "remaining": max(target - achieved, 0),
+        "amount_percent": min(amount_percent, 100), "amount_percent_raw": amount_percent,
+        "target_date": u.get('target_date'), "target_start": u.get('target_start'),
+        "days_total": days_total, "days_passed": days_passed, "days_left": days_left,
+        "time_percent": time_percent, "status": st, "invoice_count": count
+    }

@@ -153,11 +153,24 @@
                             <option value="admin">مدیر کل</option>
                         </select>
                     </div>
-                    <div class="form-row form-row-full" id="userParentGroup">
-                        <div class="form-group">
-                            <label>بالاسری <span class="required">*</span></label>
-                            <select id="userParent"><option value="">انتخاب بالاسری...</option></select>
-                        </div>
+                </div>
+
+                <div class="form-row form-row-full" id="userParentGroup">
+                    <div class="form-group">
+                        <label>بالاسری <span class="required">*</span></label>
+                        <select id="userParent"><option value="">انتخاب بالاسری...</option></select>
+                    </div>
+                </div>
+
+                <!-- ✅ تارگت فروش -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>تارگت فروش (تومان)</label>
+                        <input type="text" id="userSalesTarget" placeholder="مثال: ۵۰۰۰۰۰۰۰" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>مهلت تارگت (اختیاری)</label>
+                        <input type="text" id="userTargetDate" class="persian-date-input" placeholder="مثال: ۱۴۰۵/۰۳/۳۱">
                     </div>
                 </div>
             </div>

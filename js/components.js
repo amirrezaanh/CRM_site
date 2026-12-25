@@ -1510,6 +1510,7 @@ export function setupUserModal() {
     if (window.__userModalManager) window.__userModalManager.destroy();
     const modalManager = new Modal('userModal');
     window.__userModalManager = modalManager;
+    setTimeout(() => initPersianDatepicker('#userTargetDate'), 100);
 
     // دکمه‌های بستن
     ['closeUserModal', 'cancelUserModal'].forEach(id => {
@@ -1551,6 +1552,9 @@ export function setupUserModal() {
             const data = { full_name: fullName, username, role };
             if (password) data.password = password;
             data.parent_id = parseInt(document.getElementById('userParent').value) || null;
+            const toEn = s => String(s || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+            data.sales_target = parseInt(toEn(document.getElementById('userSalesTarget').value).replace(/[^\d]/g, '')) || 0;
+            data.target_date = toEn(document.getElementById('userTargetDate').value.trim()).replace(/-/g, '/') || null;
 
             const url = isEdit ? `/api/auth/users/${editId}` : '/api/auth/users';
             const method = isEdit ? 'PUT' : 'POST';
@@ -1582,6 +1586,8 @@ export function setupUserModal() {
         document.getElementById('editUserId').value = '';
         document.getElementById('userFullName').value = '';
         document.getElementById('userUsername').value = '';
+        document.getElementById('userSalesTarget').value = '0';
+        document.getElementById('userTargetDate').value = '';
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').required = true;
         document.getElementById('passwordRequired').textContent = '*';
@@ -1609,6 +1615,8 @@ export async function openEditUserModal(id) {
         document.getElementById('userSubmitText').textContent = 'ویرایش کاربر';
         document.getElementById('editUserId').value = user.id;
         document.getElementById('userFullName').value = user.full_name || '';
+        document.getElementById('userSalesTarget').value = user.sales_target || 0;
+        document.getElementById('userTargetDate').value = user.target_date || '';
         document.getElementById('userUsername').value = user.username;
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').required = false;

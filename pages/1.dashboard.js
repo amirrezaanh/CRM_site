@@ -46,7 +46,8 @@ export async function loadDashboard(container) {
         loadDailyNotes(),
         loadOverdueTasksWidget(),
         loadTodayFollowupsWidget(),
-        loadFunnelWidget()
+        loadFunnelWidget(),
+        loadSalesTargetWidget(),
     ]);
     setupAddNoteButton();
 }
@@ -660,6 +661,94 @@ export async function loadDailyNotes() {
     } catch (error) {
         console.error('❌ loadDailyNotes:', error);
         container.innerHTML = '<div style="text-align:center;color:#6C7293;padding:20px;font-size:13px;">خطا در بارگذاری</div>';
+    }
+}
+
+async function loadSalesTargetWidget() {
+    const container = document.getElementById('salesTargetContent');
+    if (!container) return;
+    try {
+        const res = await fetch('/api/dashboard/target');
+        if (!res.ok) throw new Error('خطا در دریافت تارگت');
+        const t = await res.json();
+
+        if (!t.has_target) {
+            container.innerHTML = `
+                <div style="text-align:center;padding:24px 10px;color:#6C7293;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;">
+                    <div style="font-size:32px;margin-bottom:6px;">🎯</div>
+                    <div style="font-size:13px;">تارگتی تعیین نشده</div>
+                    <div style="font-size:11px;color:#4A4D6A;margin-top:4px;">از بخش کاربران تارگت را ثبت کنید</div>
+                </div>`;
+            return;
+        }
+
+        const map = {
+            achieved: { c: '#4CAF50', txt: '🎉 تارگت محقق شد' },
+            on_track: { c: '#6366F1', txt: '✅ در مسیر تارگت' },
+            behind:   { c: '#FF9800', txt: '⚠️ عقب‌تر از زمان' },
+            expired:  { c: '#F44336', txt: '⛔ مهلت تمام شد' }
+        };
+        const s = map[t.status] || map.on_track;
+        const ap = t.amount_percent;
+        const barColor = ap >= 100 ? '#4CAF50' : ap >= 50 ? '#6366F1' : '#FF9800';
+
+        let timeHtml = '';
+        if (t.target_date) {
+            const left = t.days_left;
+            const tp = t.time_percent;
+            const tColor = left < 0 ? '#F44336' : left <= 7 ? '#FF9800' : '#2196F3';
+            const leftTxt = left < 0
+                ? `${toPersianDigits(Math.abs(left))} روز گذشته`
+                : `${toPersianDigits(left)} روز مانده`;
+            timeHtml = `
+                <div style="margin-top:2px;">
+                    <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px;">
+                        <span style="color:#6C7293;"><i class="fas fa-hourglass-half" style="margin-left:4px;"></i>زمان سپری‌شده</span>
+                        <span style="color:${tColor};font-weight:700;">${leftTxt}</span>
+                    </div>
+                    ${tp !== null ? `
+                    <div style="height:7px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden;">
+                        <div style="width:${tp}%;height:100%;background:${tColor};border-radius:4px;transition:width .6s ease;"></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#4A4D6A;margin-top:3px;">
+                        <span>${t.target_start || '-'}</span>
+                        <span>${toPersianDigits(tp)}٪</span>
+                        <span>${t.target_date}</span>
+                    </div>` : `<div style="font-size:10px;color:#4A4D6A;">مهلت: ${t.target_date}</div>`}
+                </div>`;
+        }
+
+        container.innerHTML = `
+            <div style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.2);border-radius:10px;padding:10px 12px;">
+                <div style="color:#6C7293;font-size:10.5px;">مبلغ تارگت</div>
+                <div style="color:#FFFFFF;font-size:17px;font-weight:700;margin-top:2px;">
+                    ${toPersianDigits(formatNumber(t.target))} <span style="font-size:11px;font-weight:400;color:#6C7293;">تومان</span>
+                </div>
+            </div>
+
+            <div>
+                <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px;">
+                    <span style="color:#6C7293;">محقق‌شده</span>
+                    <span style="color:${barColor};font-weight:700;">${toPersianDigits(t.amount_percent_raw)}٪</span>
+                </div>
+                <div style="height:9px;background:rgba(255,255,255,0.05);border-radius:5px;overflow:hidden;">
+                    <div style="width:${ap}%;height:100%;background:linear-gradient(90deg,${barColor},${barColor}bb);border-radius:5px;transition:width .6s ease;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10px;color:#6C7293;margin-top:4px;">
+                    <span style="color:#4CAF50;">${toPersianDigits(formatNumber(t.achieved))}</span>
+                    <span>باقی‌مانده: ${toPersianDigits(formatNumber(t.remaining))}</span>
+                </div>
+            </div>
+
+            ${timeHtml}
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:6px;border-top:1px solid rgba(30,33,48,0.5);">
+                <span style="color:${s.c};font-size:11px;font-weight:600;">${s.txt}</span>
+                <span style="color:#4A4D6A;font-size:10px;">${toPersianDigits(t.invoice_count)} فاکتور</span>
+            </div>`;
+    } catch (e) {
+        console.error('❌ loadSalesTargetWidget:', e);
+        container.innerHTML = '<div style="color:#6C7293;text-align:center;padding:20px;font-size:12px;">خطا در بارگذاری تارگت</div>';
     }
 }
 

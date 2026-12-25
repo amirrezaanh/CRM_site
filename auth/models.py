@@ -11,6 +11,8 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str
     parent_id: Optional[int] = None
+    sales_target: int = 0
+    target_date: Optional[str] = None
     
     @validator('username')
     def validate_username(cls, v):
@@ -35,6 +37,8 @@ class UserUpdate(BaseModel):
     role: Optional[str] = None
     is_active: Optional[bool] = None
     parent_id: Optional[int] = None
+    sales_target: Optional[int] = None
+    target_date: Optional[str] = None
     
     @validator('role')
     def validate_role(cls, v):
@@ -74,6 +78,9 @@ class UserResponse(BaseModel):
     updated_at: str
     permissions: List[str] = []
     parent_id: Optional[int] = None
+    sales_target: int = 0
+    target_date: Optional[str] = None
+    target_start: Optional[str] = None
 
     class Config:
         from_attributes = True

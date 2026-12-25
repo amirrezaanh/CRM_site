@@ -36,7 +36,7 @@ async def login(request: LoginRequest):
     
     # بررسی وجود کاربر
     cursor.execute(
-        "SELECT id, username, password, full_name, role, parent_id, is_active, last_login, created_at, updated_at FROM users WHERE username = ?",
+        "SELECT id, username, password, full_name, role, parent_id, sales_target, target_date, target_start, is_active, last_login, created_at, updated_at FROM users WHERE username = ?",
         (request.username,)
     )
     user = cursor.fetchone()
@@ -225,7 +225,7 @@ async def change_password(
 @router.get('/users', response_model=list[UserResponse])
 async def get_users(current_user: Dict = Depends(require_any_permission('user.manage', 'user.permissions'))):
     conn = get_connection(); cursor = conn.cursor()
-    cols = "id, username, full_name, role, is_active, parent_id, permissions, last_login, created_at, updated_at"
+    cols = "id, username, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, last_login, created_at, updated_at"
     if current_user['role'] == 'admin':
         cursor.execute(f"SELECT {cols} FROM users ORDER BY id DESC")
     else:
@@ -242,7 +242,7 @@ async def get_user(user_id: int, current_user: Dict = Depends(require_any_permis
     if current_user['role'] != 'admin' and user_id not in get_subtree_ids(current_user['id']):
         raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
     conn = get_connection(); cursor = conn.cursor()
-    cursor.execute("SELECT id, username, full_name, role, is_active, parent_id, permissions, last_login, created_at, updated_at FROM users WHERE id = ?", (user_id,))
+    cursor.execute("SELECT id, username, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, last_login, created_at, updated_at FROM users WHERE id = ?", (user_id,))
     user = cursor.fetchone(); conn.close()
     if not user: raise HTTPException(404, "کاربر یافت نشد")
     d = dict(user); d['permissions'] = parse_permissions(d.get('permissions'))
@@ -264,11 +264,16 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
     if cursor.fetchone():
         conn.close(); raise HTTPException(400, "نام کاربری قبلاً ثبت شده است")
     hashed = hash_password(user_data.password); now = get_current_jalali_datetime()
-    cursor.execute("""INSERT INTO users (username,password,full_name,role,is_active,parent_id,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?)""",
-        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id, now, now))
+    today_j = str(jdatetime.date.today()).replace('-', '/')
+    t_date = (user_data.target_date or '').replace('-', '/') or None
+    t_start = today_j if (user_data.sales_target or 0) > 0 else None
+    cursor.execute("""INSERT INTO users
+        (username,password,full_name,role,is_active,parent_id,sales_target,target_date,target_start,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id,
+         user_data.sales_target or 0, t_date, t_start, now, now))
     uid = cursor.lastrowid; conn.commit()
-    cursor.execute("SELECT id,username,full_name,role,is_active,parent_id,permissions,last_login,created_at,updated_at FROM users WHERE id=?", (uid,))
+    cursor.execute("SELECT id,username,full_name,role,is_active,parent_id,sales_target, target_date, target_start,permissions,last_login,created_at,updated_at FROM users WHERE id=?", (uid,))
     d = dict(cursor.fetchone()); conn.close()
     d['permissions'] = parse_permissions(d.get('permissions'))
     return UserResponse(**d)
@@ -276,7 +281,7 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
 @router.put('/users/{user_id}', response_model=UserResponse)
 async def update_user(user_id: int, user_data: UserUpdate, current_user: Dict = Depends(require_user_manager)):
     conn = get_connection(); cursor = conn.cursor()
-    cursor.execute("SELECT id, role, parent_id FROM users WHERE id = ?", (user_id,))
+    cursor.execute("SELECT id, role, parent_id, sales_target, target_date FROM users WHERE id = ?", (user_id,))
     target = cursor.fetchone()
     if not target:
         conn.close(); raise HTTPException(404, "کاربر یافت نشد")
@@ -296,10 +301,18 @@ async def update_user(user_id: int, user_data: UserUpdate, current_user: Dict = 
         eff_role = user_data.role or t['role']
         eff_parent = None if eff_role == 'admin' else (user_data.parent_id if user_data.parent_id is not None else t['parent_id'])
         updates.append("parent_id = ?"); params.append(validate_parent(eff_role, eff_parent, exclude_user_id=user_id))
+    if user_data.sales_target is not None or user_data.target_date is not None:
+        new_target = user_data.sales_target if user_data.sales_target is not None else (t.get('sales_target') or 0)
+        new_date = user_data.target_date if user_data.target_date is not None else t.get('target_date')
+        new_date = (new_date or '').replace('-', '/') or None
+        updates.append("sales_target = ?"); params.append(new_target)
+        updates.append("target_date = ?"); params.append(new_date)
+        if new_target != (t.get('sales_target') or 0) or new_date != (t.get('target_date') or None):
+            updates.append("target_start = ?"); params.append(str(jdatetime.date.today()).replace('-', '/'))
     if updates:
         updates.append("updated_at = ?"); params.append(get_current_jalali_datetime()); params.append(user_id)
         cursor.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", params); conn.commit()
-    cursor.execute("SELECT id,username,full_name,role,is_active,parent_id,permissions,last_login,created_at,updated_at FROM users WHERE id=?", (user_id,))
+    cursor.execute("SELECT id,username,full_name,role,is_active,parent_id,sales_target, target_date, target_start,permissions,last_login,created_at,updated_at FROM users WHERE id=?", (user_id,))
     d = dict(cursor.fetchone()); conn.close()
     d['permissions'] = parse_permissions(d.get('permissions'))
     return UserResponse(**d)
