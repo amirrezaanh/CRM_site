@@ -165,3 +165,25 @@
         </form>
     </div>
 </div>
+
+<!-- ✅ مودال تنظیم دسترسی‌های کاربر -->
+<div class="modal-overlay" id="permissionsModal">
+    <div class="modal-container modal-large">
+        <div class="modal-header">
+            <h2><i class="fas fa-user-shield" style="color:#10b981;"></i> دسترسی‌های <span id="permUserName" style="color:#6366F1;"></span></h2>
+            <button class="modal-close" id="closePermissionsModal"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="permUserId" value="">
+            <div style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.15);border-radius:12px;padding:12px 16px;margin-bottom:16px;color:#A0A5D0;font-size:13px;">
+                <i class="fas fa-info-circle" style="color:#6366F1;margin-left:6px;"></i>
+                هر گزینه تیک‌خورده برای این کاربر فعال و نمایش داده می‌شود. مدیر کل همیشه همه دسترسی‌ها را دارد.
+            </div>
+            <div id="permGroupsContainer"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn-cancel" id="cancelPermissionsModal">انصراف</button>
+            <button type="button" class="btn-save" id="savePermissionsBtn"><i class="fas fa-save"></i> ذخیره دسترسی‌ها</button>
+        </div>
+    </div>
+</div>

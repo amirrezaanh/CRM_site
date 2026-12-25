@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 import json
 from auth import auth_router, AuthMiddleware
 from auth.dependencies import get_current_user, require_admin, require_manager_or_admin
+from auth.permissions import require_permission, has_permission
 
 app = FastAPI(title="CRM API", version="1.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=1000) # فشرده‌سازی پاسخ‌های بالای 1KB
@@ -258,16 +259,25 @@ async def create_customer(customer: CustomerCreate):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.put("/api/customers/{customer_id}")
-async def edit_customer(customer_id: int, customer: CustomerCreate):
+async def edit_customer(
+    customer_id: int,
+    customer: CustomerCreate,
+    current_user: dict = Depends(require_permission('customer.edit'))
+):
     try:
         existing = get_customer_by_id(customer_id)
         if not existing:
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        
+
         data = customer.model_dump()
+        # ✅ بدون دسترسی «تغییر وضعیت مشتری»، وضعیت قبلی حفظ می‌شود
+        if not has_permission(current_user, 'customer.status'):
+            data['status'] = existing['status']
         update_customer(customer_id, data)
-        
+
         return {"message": "✅ مشتری با موفقیت ویرایش شد"}
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"❌ خطا: {e}")
         raise HTTPException(status_code=500, detail=str(e))

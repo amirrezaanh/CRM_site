@@ -3491,3 +3491,5 @@ body {
         display: inline;
     }
 }
+
+.sidebar-nav ul li.menu-hidden { display: none !important; }

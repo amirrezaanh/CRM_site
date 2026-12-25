@@ -3,6 +3,7 @@
 
 import { toast, Modal } from '../js/components.js';
 import { getCustomers, getCustomerById } from '../js/api.js';
+import { auth } from '../js/auth.js';
 
 const API_BASE = '/api';
 
@@ -98,7 +99,7 @@ function renderCard(customer, stage) {
     if (stage.isLost) extraClass = 'funnel-card-lost';
 
     return `
-        <div class="funnel-card ${extraClass}" draggable="true" data-customer-id="${customer.id}" data-status="${customer.status}">
+        <div class="funnel-card ${extraClass}" draggable="${auth.hasAnyPermission(['funnel.move', 'customer.status']) ? 'true' : 'false'}" data-customer-id="${customer.id}" data-status="${customer.status}">
             <div class="funnel-card-name">${fullName}</div>
             <div class="funnel-card-phone">${toPersianDigits(customer.phone)}</div>
             ${customer.price > 0 ? `<div class="funnel-card-price">💰 ${toPersianDigits(customer.price.toLocaleString())}</div>` : ''}
@@ -154,6 +155,10 @@ function handleDragEnd(e) {
 
 async function handleDrop(e) {
     e.preventDefault();
+    if (!auth.hasAnyPermission(['funnel.move', 'customer.status'])) {
+        toast.error('دسترسی تغییر مرحله قیف را ندارید');
+        return;
+    }
     const stage = e.target.closest('.funnel-stage');
     if (!stage) {
         toast.error('مرحله یافت نشد');

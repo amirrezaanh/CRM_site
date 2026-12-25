@@ -4,6 +4,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from typing import Optional, Dict, Any
 from .utils import decode_token
 from database import get_connection
+import json
 
 security = HTTPBearer(auto_error=False)
 
@@ -47,7 +48,7 @@ async def get_current_user(
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT id, username, full_name, role, is_active, last_login, created_at, updated_at FROM users WHERE username = ?",
+        "SELECT id, username, full_name, role, is_active, permissions, last_login, created_at, updated_at FROM users WHERE username = ?",
         (username,)
     )
     user = cursor.fetchone()
@@ -66,7 +67,13 @@ async def get_current_user(
             detail="حساب کاربری غیرفعال است"
         )
     
-    return dict(user)
+    user_dict = dict(user)
+    try:
+        perms = json.loads(user_dict.get('permissions') or '[]')
+        user_dict['permissions'] = perms if isinstance(perms, list) else []
+    except Exception:
+        user_dict['permissions'] = []
+    return user_dict
 
 def require_role(allowed_roles: list):
     """دکوراتور برای بررسی نقش کاربر"""

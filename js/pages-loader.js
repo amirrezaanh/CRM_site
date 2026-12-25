@@ -11,7 +11,7 @@ import { loadInvoices } from '../pages/7.invoices.js';
 import { loadTodayFollowups } from '../pages/4.today-followups.js';
 
 import { auth } from './auth.js';
-import { setupSettingsTabs, setupUserModal, setupChangePassword, loadUsersTable } from './components.js';
+import { setupSettingsTabs, setupUserModal, setupChangePassword, loadUsersTable, setupPermissionsModal } from './components.js';
 
 // ============================================
 // توابع کمکی برای صفحات در حال توسعه
@@ -68,15 +68,23 @@ async function loadSettings(container) {
     var response = await fetch('/pages/9.settings.html');
     if (!response.ok) throw new Error('صفحه تنظیمات پیدا نشد');
     container.innerHTML = await response.text();
-    
+
     await new Promise(function(resolve) { setTimeout(resolve, 50); });
-    
+
     setupSettingsTabs();
     setupUserModal();
     setupChangePassword();
-    
-    if (auth.isAdmin) {
+    setupPermissionsModal();   // ✅ جدید
+
+    const canManageUsers = auth.isAdmin || auth.hasPermission('user.manage');
+    const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');
+
+    if (canManageUsers || canSetPerms) {
         await loadUsersTable();
+        if (!canManageUsers) {
+            var addBtn = document.getElementById('openAddUserModal');
+            if (addBtn) addBtn.style.display = 'none';
+        }
     } else {
         var usersTab = document.querySelector('.settings-tab[data-tab="users"]');
         if (usersTab) usersTab.style.display = 'none';

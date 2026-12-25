@@ -1416,6 +1416,9 @@ export async function loadUsersTable() {
             'marketer': 'بازاریاب'
         };
 
+        const canManage = auth.isAdmin || auth.hasPermission('user.manage');
+        const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');
+
         const rows = users.map(user => {
             const isActive = user.is_active;
             const roleName = roleMap[user.role] || user.role;
@@ -1435,6 +1438,11 @@ export async function loadUsersTable() {
                     <td style="font-size:12px;color:#6C7293;">${lastLogin}</td>
                     <td>
                         <div class="action-buttons">
+                            ${canSetPerms && user.role !== 'admin' && auth.user?.id !== user.id ? `
+                            <button class="action-btn" data-action="permissions" title="تنظیم دسترسی‌ها" style="color:#10b981;">
+                                <i class="fas fa-user-shield"></i>
+                            </button>` : ''}
+                            ${canManage ? `
                             <button class="action-btn edit" data-action="edit" title="ویرایش" ${auth.user?.id === user.id ? 'style="display:none;"' : ''}>
                                 <i class="fas fa-edit"></i>
                             </button>
@@ -1443,7 +1451,7 @@ export async function loadUsersTable() {
                             </button>
                             <button class="action-btn delete" data-action="delete" title="حذف" ${auth.user?.id === user.id ? 'style="display:none;"' : ''}>
                                 <i class="fas fa-trash"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </td>
                 </tr>
@@ -1460,7 +1468,9 @@ export async function loadUsersTable() {
                 const id = parseInt(row.dataset.userId);
                 const action = this.dataset.action;
 
-                if (action === 'edit') {
+                if (action === 'permissions') {
+                    window.openPermissionsModal(id);
+                } else if (action === 'edit') {
                     openEditUserModal(id);
                 } else if (action === 'toggle') {
                     toggleUserActive(id);
@@ -2262,4 +2272,103 @@ function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+}
+
+// ============================================
+// ✅ مودال تنظیم دسترسی‌های کاربر
+// ============================================
+export function setupPermissionsModal() {
+    const modal = document.getElementById('permissionsModal');
+    if (!modal) return;
+
+    if (window.__permModalManager) window.__permModalManager.destroy();
+    window.__permModalManager = new Modal('permissionsModal');
+
+    ['closePermissionsModal', 'cancelPermissionsModal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            const fresh = el.cloneNode(true);
+            el.parentNode.replaceChild(fresh, el);
+            fresh.addEventListener('click', () => window.__permModalManager.close());
+        }
+    });
+
+    const saveBtn = document.getElementById('savePermissionsBtn');
+    if (saveBtn) {
+        const fresh = saveBtn.cloneNode(true);
+        saveBtn.parentNode.replaceChild(fresh, saveBtn);
+        fresh.addEventListener('click', saveUserPermissions);
+    }
+}
+
+window.openPermissionsModal = async function(userId) {
+    if (!(auth.isAdmin || auth.hasPermission('user.permissions'))) {
+        toast.error('فقط مدیر کل یا کاربر دارای دسترسی «تنظیم دسترسی کاربران» مجاز است');
+        return;
+    }
+    try {
+        const response = await fetch(`/api/auth/users/${userId}`, { headers: auth.getHeaders() });
+        if (!response.ok) throw new Error('خطا در دریافت اطلاعات کاربر');
+        const user = await response.json();
+        if (user.role === 'admin') { toast.info('مدیر کل همه دسترسی‌ها را دارد'); return; }
+
+        const catRes = await fetch('/api/auth/permissions', { headers: auth.getHeaders() });
+        if (!catRes.ok) throw new Error('خطا در دریافت لیست دسترسی‌ها');
+        const catalog = await catRes.json();
+
+        document.getElementById('permUserId').value = user.id;
+        document.getElementById('permUserName').textContent = user.full_name || user.username;
+
+        const userPerms = user.permissions || [];
+        document.getElementById('permGroupsContainer').innerHTML = catalog.groups.map(group => `
+            <div style="margin-bottom:18px;">
+                <div style="color:#FFFFFF;font-size:14px;font-weight:700;margin-bottom:10px;">
+                    <i class="fas fa-folder-open" style="color:#6366F1;margin-left:6px;"></i>${group.title}
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    ${group.items.map(item => `
+                        <label style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(139,146,155,0.15);border-radius:10px;padding:10px 14px;cursor:pointer;">
+                            <input type="checkbox" class="perm-checkbox" value="${item.key}" ${userPerms.includes(item.key) ? 'checked' : ''} style="width:17px;height:17px;accent-color:#6366F1;cursor:pointer;">
+                            <span style="color:#A0A5D0;font-size:13px;">${item.label}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+
+        window.__permModalManager.open();
+    } catch (error) {
+        toast.error(error.message);
+    }
+};
+
+async function saveUserPermissions() {
+    const userId = document.getElementById('permUserId').value;
+    if (!userId) return;
+
+    const permissions = Array.from(document.querySelectorAll('#permGroupsContainer .perm-checkbox:checked')).map(cb => cb.value);
+    const btn = document.getElementById('savePermissionsBtn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ذخیره...';
+
+    try {
+        const response = await fetch(`/api/auth/users/${userId}/permissions`, {
+            method: 'PUT',
+            headers: auth.getHeaders(),
+            body: JSON.stringify({ permissions })
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.detail || 'خطا در ذخیره دسترسی‌ها');
+        }
+        toast.success('دسترسی‌ها ذخیره شد ✅');
+        window.__permModalManager.close();
+        await loadUsersTable();
+    } catch (error) {
+        toast.error('خطا: ' + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
 }

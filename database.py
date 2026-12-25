@@ -229,7 +229,8 @@ def init_database():
     columns_to_add = {
         'is_active': 'INTEGER DEFAULT 1',
         'last_login': 'TEXT',
-        'updated_at': 'TEXT'
+        'updated_at': 'TEXT',
+        'permissions': "TEXT DEFAULT '[]'"   # ✅ لیست دسترسی‌ها (JSON)
     }
     
     for col_name, col_type in columns_to_add.items():

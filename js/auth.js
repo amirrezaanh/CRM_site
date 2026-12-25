@@ -79,6 +79,17 @@ export class Auth {
         return this.user?.role === 'marketer';
     }
 
+    hasPermission(key) {
+        if (this.user?.role === 'admin') return true;
+        return (this.user?.permissions || []).includes(key);
+    }
+
+    hasAnyPermission(keys) {
+        if (this.user?.role === 'admin') return true;
+        const perms = this.user?.permissions || [];
+        return keys.some(k => perms.includes(k));
+    }
+
     getHeaders() {
         if (this.accessToken) {
             return {
@@ -288,24 +299,24 @@ export function updateUserInfo() {
 
 export function setupMenuByRole() {
     const menuItems = document.querySelectorAll('.sidebar-nav ul li');
-    
+    const invoicePerms = ['invoice.view', 'invoice.edit', 'invoice.delete', 'invoice.return', 'invoice.payment'];
+
+    const pageAccess = {
+        'dashboard':       () => true,
+        'customers':       () => true,
+        'today-followups': () => true,
+        'calendar':        () => true,
+        'sms':             () => true,
+        'sales-funnel':    () => auth.hasAnyPermission(['funnel.move', 'customer.status']),
+        'invoice-new':     () => auth.hasPermission('invoice.edit'),
+        'invoices':        () => auth.hasAnyPermission(invoicePerms),
+        'settings':        () => auth.hasAnyPermission(['user.manage', 'user.permissions']),
+    };
+
     menuItems.forEach(item => {
-        const page = item.dataset.page;
-        
-        // صفحاتی که فقط مدیر کل می‌تواند ببیند
-        const adminOnly = ['settings'];
-        
-        // صفحاتی که مدیر و مدیر کل می‌توانند ببینند
-        const managerOnly = ['invoices', 'invoice-new'];
-        
-        if (adminOnly.includes(page) && !auth.isAdmin) {
-            item.style.display = 'none';
-        } else if (managerOnly.includes(page) && !auth.isManager) {
-            item.style.display = 'none';
-        } else if (auth.isMarketer && ['sales-funnel', 'today-followups', 'calendar', 'customers'].includes(page)) {
-            item.style.display = 'flex'; // بازاریاب به این صفحات دسترسی دارد
-        } else if (auth.isMarketer && !['dashboard', 'customers', 'sales-funnel', 'today-followups', 'calendar'].includes(page)) {
-            item.style.display = 'none';
-        }
+        const check = pageAccess[item.dataset.page];
+        const allowed = check ? check() : true;
+        item.style.display = '';                        // رفع باگ عرض منو
+        item.classList.toggle('menu-hidden', !allowed);
     });
 }

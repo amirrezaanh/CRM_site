@@ -70,6 +70,7 @@ class UserResponse(BaseModel):
     last_login: Optional[str] = None
     created_at: str
     updated_at: str
+    permissions: List[str] = []
 
     class Config:
         from_attributes = True
@@ -91,3 +92,6 @@ class RefreshTokenRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = 'bearer'
+
+class PermissionsUpdate(BaseModel):
+    permissions: List[str] = []    

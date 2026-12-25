@@ -4,6 +4,7 @@
 import { toast, Modal, initPersianDatepicker } from '../js/components.js';
 import { provinces, citiesByProvince } from '../js/iran-cities.js';
 import { getCustomers, addCustomer, updateCustomer, deleteCustomer, getCustomerById, createTask } from '../js/api.js';
+import { auth } from '../js/auth.js';
 
 let allCustomers = [];
 let currentPage = 1;
@@ -178,10 +179,10 @@ function renderCustomersTable() {
                     <td>
                         <div class="action-buttons">
                             <button class="action-btn details" data-action="details" title="جزئیات"><i class="fas fa-eye"></i></button>
-                            <button class="action-btn edit" data-action="edit" title="ویرایش"><i class="fas fa-edit"></i></button>
-                            <button class="action-btn task" data-action="task" title="ایجاد تسک" style="color: #FF9800;"><i class="fas fa-tasks"></i></button>
-                            <button class="action-btn interaction" data-action="interaction" title="مدیریت تعاملات" style="color: #10b981;"><i class="fas fa-comments"></i></button>
-                            <button class="action-btn delete" data-action="delete" title="حذف"><i class="fas fa-trash"></i></button>
+                            ${auth.hasPermission('customer.edit') ? `<button class="action-btn edit" data-action="edit" title="ویرایش"><i class="fas fa-edit"></i></button>` : ''}
+                            ${auth.hasPermission('customer.task') ? `<button class="action-btn task" data-action="task" title="ایجاد تسک" style="color: #FF9800;"><i class="fas fa-tasks"></i></button>` : ''}
+                            ${auth.hasPermission('customer.interaction') ? `<button class="action-btn interaction" data-action="interaction" title="مدیریت تعاملات" style="color: #10b981;"><i class="fas fa-comments"></i></button>` : ''}
+                            ${auth.hasPermission('customer.delete') ? `<button class="action-btn delete" data-action="delete" title="حذف"><i class="fas fa-trash"></i></button>` : ''}
                         </div>
                     </td>
                 </tr>
@@ -447,6 +448,10 @@ function setupCustomerModal() {
     const modal = document.getElementById('addCustomerModal');
     const form = document.getElementById('addCustomerForm');
     if (!modal || !openBtn || !form) return;
+    
+    if (!auth.hasPermission('customer.create')) openBtn.style.display = 'none';
+    const statusSel = form.querySelector('#formStatus');
+    if (statusSel && !auth.hasPermission('customer.status')) statusSel.disabled = true;
 
     if (window.__customerModalManager) window.__customerModalManager.destroy();
     const modalManager = new Modal('addCustomerModal');

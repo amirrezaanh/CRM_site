@@ -2,6 +2,7 @@
 'use strict';
 
 import { toast, Modal, initPersianDatepicker } from '../js/components.js';
+import { auth } from '../js/auth.js';
 
 const API_BASE = '/api';
 
@@ -87,10 +88,10 @@ function renderInvoicesTable() {
             const customerName = getCustomerName(inv);
             
             // تعیین وضعیت‌های قابل عملیات
-            const canEdit = status === 'پرداخت نشده' || status === 'تسویه ناقص';
-            const canReturn = status !== 'مرجوعی' && status !== 'ابطال شده';
-            const canPayment = status === 'پرداخت نشده' || status === 'تسویه ناقص';
-            const canDelete = status === 'پرداخت نشده' || status === 'تسویه ناقص';  // ✅ فقط این دو وضعیت قابل حذف هستند
+            const canEdit    = (status === 'پرداخت نشده' || status === 'تسویه ناقص') && auth.hasPermission('invoice.edit');
+            const canReturn  = status !== 'مرجوعی' && status !== 'ابطال شده' && auth.hasPermission('invoice.return');
+            const canPayment = (status === 'پرداخت نشده' || status === 'تسویه ناقص') && auth.hasPermission('invoice.payment');
+            const canDelete  = (status === 'پرداخت نشده' || status === 'تسویه ناقص') && auth.hasPermission('invoice.delete');
             
             return `
                 <tr data-invoice-id="${inv.id}">
