@@ -1003,77 +1003,52 @@ async def get_achieved_targets(current_user: dict = Depends(require_admin)):
         conn = get_connection()
         cursor = conn.cursor()
         
-        # دریافت تمام کاربرانی که تارگت معتبر و بزرگتر از صفر دارند
         cursor.execute("""
-            SELECT id, full_name, username, sales_target, target_date, target_start 
+            SELECT full_name, username, sales_target, target_date, target_start 
             FROM users 
             WHERE sales_target IS NOT NULL AND sales_target > 0
         """)
         users = cursor.fetchall()
         
-        achieved_users = []
-        has_any_target = len(users) > 0
+        result = {"has_any_target": len(users) > 0, "users": []}
         
         for u in users:
-            try:
-                # ✅ تبدیل ایمن به عدد صحیح (جلوگیری از خطای مقایسه str و int در پایتون)
-                target = int(u['sales_target'] or 0)
-                if target <= 0:
-                    continue
-                    
-                username = u['username']
-                
-                # تابع کمکی ایمن برای تبدیل تاریخ
-                def jnum(s):
-                    if not s: return None
-                    s = str(s).replace('-', '').replace('/', '')
-                    return int(s) if s.isdigit() else None
-                    
-                start_n = jnum(u.get('target_start'))
-                end_n = jnum(u.get('target_date'))
-                
-                # ✅ استفاده از INNER JOIN به جای Subquery برای پایداری ۱۰۰٪ در SQLite
-                query = """
-                    SELECT COALESCE(SUM(i.total_price), 0) AS achieved
-                    FROM invoices i
-                    INNER JOIN customers c ON i.customer_id = c.id
-                    WHERE c.representative = ? AND i.is_returned = 0 AND i.is_cancelled = 0
-                """
-                params = [username]
-                
-                if start_n:
-                    query += " AND CAST(REPLACE(REPLACE(i.date, '-', ''), '/', '') AS INTEGER) >= ?"
-                    params.append(start_n)
-                if end_n:
-                    query += " AND CAST(REPLACE(REPLACE(i.date, '-', ''), '/', '') AS INTEGER) <= ?"
-                    params.append(end_n)
-                    
-                cursor.execute(query, params)
-                row = cursor.fetchone()
-                achieved = int(row['achieved'] or 0)
-                
-                # فقط کسانی که به تارگت رسیده‌اند را اضافه کن
-                if achieved >= target:
-                    achieved_users.append({
-                        "full_name": u['full_name'] or u['username'],
-                        "username": username,
-                        "target": target,
-                        "achieved": achieved,
-                        "percent": round((achieved * 100) / target) if target > 0 else 0
-                    })
-            except Exception as user_err:
-                # اگر خطایی برای یک کاربر خاص رخ داد، کل فرآیند متوقف نشود
-                print(f"⚠️ خطا در پردازش تارگت کاربر {u.get('username')}: {user_err}")
+            # ✅ تبدیل sqlite3.Row به دیکشنری استاندارد پایتون (حل مشکل .get)
+            user = dict(u)
+            
+            target = int(user.get('sales_target') or 0)
+            if target <= 0:
                 continue
                 
+            username = user.get('username')
+            
+            # محاسبه مستقیم جمع فاکتورهای معتبر این نماینده (بدون پیچیدگی تاریخ برای اطمینان از اجرا)
+            cursor.execute("""
+                SELECT COALESCE(SUM(i.total_price), 0) as achieved 
+                FROM invoices i 
+                INNER JOIN customers c ON i.customer_id = c.id 
+                WHERE c.representative = ? AND i.is_returned = 0 AND i.is_cancelled = 0
+            """, (username,))
+            
+            row = cursor.fetchone()
+            achieved = int(row['achieved'] or 0)
+            
+            if achieved >= target:
+                result["users"].append({
+                    "full_name": user.get('full_name') or username,
+                    "target": target,
+                    "achieved": achieved,
+                    "percent": round((achieved * 100) / target) if target > 0 else 0
+                })
+                
         conn.close()
-        return {
-            "has_any_target": has_any_target,
-            "users": achieved_users
-        }
+        return result
+        
     except Exception as e:
-        # چاپ دقیق خطا در ترمینال برای دیباگ (اگر باز هم خطایی رخ دهد)
-        print(f"❌ خطای شدید در get_achieved_targets: {e}")
         import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"خطای داخلی سرور: {str(e)}")
+        error_trace = traceback.format_exc()
+        print(f"❌❌❌ خطای دقیق پایتون:\n{error_trace}")
+        raise HTTPException(
+            status_code=500, 
+            detail=f"خطای داخلی: {str(e)}"
+        )

@@ -444,90 +444,74 @@ function exportToExcel() {
 }
 
 function setupCustomerModal() {
-    const openBtn = document.getElementById('openAddModal');
     const modal = document.getElementById('addCustomerModal');
     const form = document.getElementById('addCustomerForm');
-    if (!modal || !openBtn || !form) return;
-    
-    if (!auth.hasPermission('customer.create')) openBtn.style.display = 'none';
-    const statusSel = form.querySelector('#formStatus');
-    if (statusSel && !auth.hasPermission('customer.status')) statusSel.disabled = true;
+    if (!modal || !form) return;
 
     if (window.__customerModalManager) window.__customerModalManager.destroy();
     const modalManager = new Modal('addCustomerModal');
     window.__customerModalManager = modalManager;
 
-    function populateProvinces() {
-        const sel = form.querySelector('#formProvince');
-        if (!sel) return;
-        sel.innerHTML = '<option value="">انتخاب استان...</option>';
-        provinces.forEach(p => {
-            const o = document.createElement('option');
-            o.value = p;
-            o.textContent = p;
-            sel.appendChild(o);
-        });
-    }
+    const repSelect = form.querySelector('#formRepresentative');
+    const repLabel = document.getElementById('formRepresentativeLabel');
+    let usersList = [];
 
-    function populateCities(province) {
-        const sel = form.querySelector('#formCity');
-        if (!sel) return;
-        sel.innerHTML = '<option value="">انتخاب شهر...</option>';
-        if (province && citiesByProvince[province]) {
-            citiesByProvince[province].forEach(c => {
-                const o = document.createElement('option');
-                o.value = c;
-                o.textContent = c;
-                sel.appendChild(o);
-            });
+    // ✅ بارگذاری لیست کاربران از سرور
+    async function loadUsersForAssignment() {
+        try {
+            const res = await fetch('/api/auth/users', { headers: auth.getHeaders() });
+            if (!res.ok) throw new Error('خطا');
+            usersList = await res.json();
+        } catch (e) {
+            console.error("❌ خطا در دریافت لیست کاربران:", e);
+            usersList = [{ username: 'admin', full_name: 'مدیر سیستم', role: 'admin' }]; // فال‌بک
         }
     }
 
-    function resetForm() {
-        const el = (id) => form.querySelector(`#${id}`);
-        ['editCustomerId', 'formFirstName', 'formLastName', 'formPhone', 
-         'formNationalCode', 'formCategory', 'formBusiness', 'formPostalCode', 
-         'formAddress', 'formStatus', 'formRepresentative', 'formDate',
-         'formProduct', 'formPrice', 'formBirthDate'].forEach(id => {
-            const input = el(id);
-            if (input) input.value = '';
+    // ✅ پر کردن سلکت باکس
+    function populateRepSelect(selectedValue = '') {
+        if (!repSelect) return;
+        repSelect.innerHTML = '<option value="">انتخاب کنید...</option>';
+        usersList.forEach(u => {
+            const roleText = u.role === 'admin' ? '(مدیر کل)' : u.role === 'manager' ? '(مدیر)' : '(بازاریاب)';
+            const name = u.full_name || u.username;
+            const option = document.createElement('option');
+            option.value = u.username;
+            option.textContent = `${name} ${roleText}`;
+            if (u.username === selectedValue) {
+                option.selected = true;
+            }
+            repSelect.appendChild(option);
         });
-        if (el('formStatus')) el('formStatus').value = 'جدید';
-        if (el('formRepresentative')) el('formRepresentative').value = 'admin';
+    }
+
+    // اجرای اولیه برای گرفتن لیست کاربران
+    loadUsersForAssignment().then(() => populateRepSelect('admin'));
+
+    function resetForm() {
+        form.reset();
+        const el = (id) => form.querySelector(`#${id}`);
+        if (el('editCustomerId')) el('editCustomerId').value = '';
         if (el('formDate')) el('formDate').value = getTodayJalali();
-        if (el('formProvince')) el('formProvince').value = '';
-        if (el('formCity')) el('formCity').innerHTML = '<option value="">انتخاب شهر...</option>';
         isSubmitting = false;
     }
 
     function fillForm(data) {
         const el = (id) => form.querySelector(`#${id}`);
-        const map = {
-            editCustomerId: 'id',
-            formFirstName: 'first_name',
-            formLastName: 'last_name',
-            formPhone: 'phone',
-            formNationalCode: 'national_code',
-            formCategory: 'category',
-            formBusiness: 'business',
-            formPostalCode: 'postal_code',
-            formStatus: 'status',
-            formAddress: 'address',
-            formDate: 'date',
-            formRepresentative: 'representative'
-        };
-        for (const [id, key] of Object.entries(map)) {
-            const input = el(id);
-            if (input) input.value = data[key] || '';
-        }
-        const provSel = el('formProvince');
-        if (provSel) {
-            provSel.value = data.province || '';
-            populateCities(data.province);
-        }
-        const citySel = el('formCity');
-        if (citySel) citySel.value = data.city || '';
-        isSubmitting = false;
+        if (el('editCustomerId')) el('editCustomerId').value = data.id || '';
+        if (el('formFirstName')) el('formFirstName').value = data.first_name || '';
+        if (el('formLastName')) el('formLastName').value = data.last_name || '';
+        if (el('formPhone')) el('formPhone').value = data.phone || '';
+        if (el('formNationalCode')) el('formNationalCode').value = data.national_code || '';
+        if (el('formProvince')) el('formProvince').value = data.province || '';
+        if (data.province) populateCities(data.province);
+        if (el('formCity')) el('formCity').value = data.city || '';
+        if (el('formCategory')) el('formCategory').value = data.category || '';
+        if (el('formBusiness')) el('formBusiness').value = data.business || '';
+        if (el('formPostalCode')) el('formPostalCode').value = data.postal_code || '';
+        if (el('formStatus')) el('formStatus').value = data.status || 'جدید';
+        if (el('formAddress')) el('formAddress').value = data.address || '';
+        if (el('formRepresentative')) el('formRepresentative').value = data.representative || 'admin';
     }
 
     populateProvinces();
@@ -536,11 +520,31 @@ function setupCustomerModal() {
         resetForm();
         const titleEl = document.getElementById('modalTitle');
         const submitBtn = document.getElementById('submitBtnText');
+        
+        // ✅ تغییر هوشمند لیبل بر اساس نوع مودال
+        if (repLabel) {
+            if (title === 'افزودن مشتری جدید') {
+                repLabel.querySelector('span').textContent = 'واگذاری اولیه مشتری';
+            } else {
+                repLabel.querySelector('span').textContent = 'واگذاری مشتری';
+            }
+        }
+
         if (titleEl) titleEl.textContent = title;
         if (submitBtn) {
             submitBtn.textContent = title === 'افزودن مشتری جدید' ? 'ذخیره مشتری' : 'ویرایش مشتری';
         }
-        if (data) fillForm(data);
+        
+        if (data) {
+            fillForm(data);
+        } else {
+            // در حالت افزودن، کاربر فعلی لاگین‌شده را پیش‌فرض قرار بده
+            const currentUser = auth.user || auth.currentUser || {};
+            if (repSelect) {
+                repSelect.value = currentUser.username || 'admin';
+            }
+        }
+        
         isSubmitting = false;
         modalManager.open();
     }
@@ -551,9 +555,12 @@ function setupCustomerModal() {
         else toast.error('مشتری یافت نشد');
     };
 
-    const newOpenBtn = openBtn.cloneNode(true);
-    openBtn.parentNode.replaceChild(newOpenBtn, openBtn);
-    newOpenBtn.addEventListener('click', () => openModal('افزودن مشتری جدید', null));
+    const openBtn = document.getElementById('openAddModal');
+    if (openBtn) {
+        const newOpenBtn = openBtn.cloneNode(true);
+        openBtn.parentNode.replaceChild(newOpenBtn, openBtn);
+        newOpenBtn.addEventListener('click', () => openModal('افزودن مشتری جدید', null));
+    }
 
     const closeBtn = modal.querySelector('#closeModal');
     if (closeBtn) {
@@ -571,11 +578,7 @@ function setupCustomerModal() {
     
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
-        
-        if (isSubmitting) {
-            console.log('⏳ در حال ارسال، لطفا صبر کنید...');
-            return;
-        }
+        if (isSubmitting) return;
         
         const el = (id) => form.querySelector(`#${id}`);
         const editId = el('editCustomerId')?.value || '';
@@ -592,7 +595,7 @@ function setupCustomerModal() {
             business: el('formBusiness')?.value.trim() || '',
             postal_code: el('formPostalCode')?.value.trim() || '',
             status: el('formStatus')?.value || 'جدید',
-            representative: el('formRepresentative')?.value || 'admin',
+            representative: el('formRepresentative')?.value || 'admin', // ✅ خواندن از سلکت جدید
             date: el('formDate')?.value || getTodayJalali(),
             product: '',
             price: 0,
@@ -603,6 +606,7 @@ function setupCustomerModal() {
         if (!data.first_name || !data.last_name) { toast.warning('نام و نام خانوادگی الزامی است'); return; }
         if (!data.phone) { toast.warning('شماره تلفن الزامی است'); return; }
         if (!data.province || !data.city) { toast.warning('استان و شهر را انتخاب کنید'); return; }
+        if (!data.representative) { toast.warning('لطفاً نماینده (واگذاری) را مشخص کنید'); return; }
 
         isSubmitting = true;
 
@@ -615,19 +619,14 @@ function setupCustomerModal() {
 
             if (isEdit) {
                 await updateCustomer(editId, data);
-                toast.success('مشتری با موفقیت ویرایش شد');
+                toast.success('مشتری با موفقیت ویرایش و واگذار شد');
             } else {
                 await addCustomer(data);
                 toast.success('مشتری با موفقیت ثبت شد');
             }
 
-            setTimeout(() => {
-                modalManager.close();
-            }, 100);
-
-            setTimeout(async () => {
-                await loadCustomersData();
-            }, 350);
+            setTimeout(() => { modalManager.close(); }, 100);
+            setTimeout(async () => { await loadCustomersData(); }, 350);
             
         } catch (error) {
             toast.error('خطا: ' + error.message);

@@ -673,7 +673,11 @@ async function loadSalesTargetWidget() {
             const res = await fetch('/api/dashboard/targets/achieved', {
                 headers: auth.getHeaders()
             });
-            if (!res.ok) throw new Error('خطا در دریافت تارگت');
+            if (!res.ok) {
+                // ✅ دریافت و نمایش دقیق متن خطا از سمت سرور پایتون
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || `خطای سرور (کد ${res.status})`);
+            }
             const data = await res.json();
 
             // حالت ۱: اصلاً تارگتی برای کسی تعریف نشده است

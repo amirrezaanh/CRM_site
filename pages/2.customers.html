@@ -261,6 +261,19 @@
                         </select>
                     </div>
                 </div>
+
+                <!-- ردیف واگذاری مشتری (جدید) -->
+                <div class="form-row form-row-full" style="background: rgba(99, 102, 241, 0.04); border: 1px dashed rgba(99, 102, 241, 0.25); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label id="formRepresentativeLabel" style="color: #6366F1; font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-user-tag"></i>
+                            <span>واگذاری اولیه مشتری</span>
+                        </label>
+                        <select id="formRepresentative" required style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); transition: all 0.3s ease;">
+                            <option value="">در حال بارگذاری کاربران...</option>
+                        </select>
+                    </div>
+                </div>
                 
                 <!-- ردیف ۶: آدرس-->
                 <div class="form-row form-row-full">
@@ -271,7 +284,7 @@
                 </div>
                 
                 <!-- فیلدهای مخفی -->
-                <input type="hidden" id="formRepresentative" value="admin" />
+                <!--<input type="hidden" id="formRepresentative" value="admin" />-->
                 <input type="hidden" id="formDate" />
                 <input type="hidden" id="formProduct" value="" />
                 <input type="hidden" id="formPrice" value="0" />
