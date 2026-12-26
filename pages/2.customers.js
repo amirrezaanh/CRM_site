@@ -464,11 +464,11 @@ function setupCustomerModal() {
             usersList = await res.json();
         } catch (e) {
             console.error("❌ خطا در دریافت لیست کاربران:", e);
-            usersList = [{ username: 'admin', full_name: 'مدیر سیستم', role: 'admin' }]; // فال‌بک
+            usersList = [{ username: 'admin', full_name: 'مدیر سیستم', role: 'admin' }];
         }
     }
 
-    // ✅ پر کردن سلکت باکس
+    // ✅ پر کردن سلکت باکس نماینده
     function populateRepSelect(selectedValue = '') {
         if (!repSelect) return;
         repSelect.innerHTML = '<option value="">انتخاب کنید...</option>';
@@ -488,6 +488,36 @@ function setupCustomerModal() {
     // اجرای اولیه برای گرفتن لیست کاربران
     loadUsersForAssignment().then(() => populateRepSelect('admin'));
 
+    // ✅ پر کردن استان‌ها به صورت مستقیم (بدون نیاز به تابع خارجی)
+    const provSel = form.querySelector('#formProvince');
+    if (provSel) {
+        provSel.innerHTML = '<option value="">انتخاب استان...</option>';
+        provinces.forEach(p => {
+            const o = document.createElement('option');
+            o.value = p;
+            o.textContent = p;
+            provSel.appendChild(o);
+        });
+        
+        // رویداد تغییر استان برای پر کردن شهرها
+        const newProvSel = provSel.cloneNode(true);
+        provSel.parentNode.replaceChild(newProvSel, provSel);
+        newProvSel.addEventListener('change', function() {
+            const citySel = form.querySelector('#formCity');
+            if (citySel) {
+                citySel.innerHTML = '<option value="">ابتدا استان را انتخاب کنید...</option>';
+                if (this.value && citiesByProvince[this.value]) {
+                    citiesByProvince[this.value].forEach(c => {
+                        const o = document.createElement('option');
+                        o.value = c;
+                        o.textContent = c;
+                        citySel.appendChild(o);
+                    });
+                }
+            }
+        });
+    }
+
     function resetForm() {
         form.reset();
         const el = (id) => form.querySelector(`#${id}`);
@@ -503,9 +533,28 @@ function setupCustomerModal() {
         if (el('formLastName')) el('formLastName').value = data.last_name || '';
         if (el('formPhone')) el('formPhone').value = data.phone || '';
         if (el('formNationalCode')) el('formNationalCode').value = data.national_code || '';
-        if (el('formProvince')) el('formProvince').value = data.province || '';
-        if (data.province) populateCities(data.province);
-        if (el('formCity')) el('formCity').value = data.city || '';
+        
+        const provEl = el('formProvince');
+        if (provEl) provEl.value = data.province || '';
+        
+        // ✅ پر کردن شهرها بر اساس استان انتخاب شده در حالت ویرایش
+        if (data.province && citiesByProvince[data.province]) {
+            const citySel = el('formCity');
+            if (citySel) {
+                citySel.innerHTML = '<option value="">انتخاب شهر...</option>';
+                citiesByProvince[data.province].forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c;
+                    o.textContent = c;
+                    if (c === data.city) o.selected = true;
+                    citySel.appendChild(o);
+                });
+            }
+        } else {
+            const citySel = el('formCity');
+            if (citySel) citySel.value = data.city || '';
+        }
+
         if (el('formCategory')) el('formCategory').value = data.category || '';
         if (el('formBusiness')) el('formBusiness').value = data.business || '';
         if (el('formPostalCode')) el('formPostalCode').value = data.postal_code || '';
@@ -513,8 +562,6 @@ function setupCustomerModal() {
         if (el('formAddress')) el('formAddress').value = data.address || '';
         if (el('formRepresentative')) el('formRepresentative').value = data.representative || 'admin';
     }
-
-    populateProvinces();
 
     function openModal(title, data) {
         resetForm();
@@ -595,7 +642,7 @@ function setupCustomerModal() {
             business: el('formBusiness')?.value.trim() || '',
             postal_code: el('formPostalCode')?.value.trim() || '',
             status: el('formStatus')?.value || 'جدید',
-            representative: el('formRepresentative')?.value || 'admin', // ✅ خواندن از سلکت جدید
+            representative: el('formRepresentative')?.value || 'admin',
             date: el('formDate')?.value || getTodayJalali(),
             product: '',
             price: 0,
@@ -647,13 +694,6 @@ function setupCustomerModal() {
             }, 500);
         }
     });
-
-    const provSel = form.querySelector('#formProvince');
-    if (provSel) {
-        const newProvSel = provSel.cloneNode(true);
-        provSel.parentNode.replaceChild(newProvSel, provSel);
-        newProvSel.addEventListener('change', function() { populateCities(this.value); });
-    }
 }
 
 function setupDetailsModal() {
