@@ -1,3 +1,18 @@
+// pages/9.settings.js
+'use strict';
+
+import { toast, Modal } from '../js/components.js';
+import { auth } from '../js/auth.js';
+
+// ============================================
+// ✅ تابع اصلی بارگذاری صفحه تنظیمات
+// ============================================
+export async function loadSettings(container) {
+    // اگر کدهای قبلی دیگری در این فایل دارید، اینجا حفظ کنید
+    // و فقط این خط را اضافه کنید:
+    setupActivityLogsModal();
+}
+
 // ============================================
 // ✅ مدیریت مودال لاگ فعالیت‌ها با Infinite Scroll
 // ============================================
@@ -6,13 +21,12 @@ let logsIsLoading = false;
 let logsHasMore = true;
 let logsObserver = null;
 
-export async function loadSettings(container) {
-    setupActivityLogsModal(); // ✅ این خط را اضافه کنید
-}
-
-export function setupActivityLogsModal() {
+function setupActivityLogsModal() {
     const modal = document.getElementById('activityLogsModal');
-    if (!modal) return;
+    if (!modal) {
+        console.warn('⚠️ مودال activityLogsModal در HTML یافت نشد');
+        return;
+    }
 
     if (window.__logsModalManager) window.__logsModalManager.destroy();
     const modalManager = new Modal('activityLogsModal');
@@ -21,7 +35,10 @@ export function setupActivityLogsModal() {
     // دکمه باز کردن
     const openBtn = document.getElementById('openActivityLogsBtn');
     if (openBtn) {
-        openBtn.addEventListener('click', () => {
+        const newOpenBtn = openBtn.cloneNode(true);
+        openBtn.parentNode.replaceChild(newOpenBtn, openBtn);
+        
+        newOpenBtn.addEventListener('click', () => {
             logsCurrentOffset = 0;
             logsHasMore = true;
             document.getElementById('activityLogsTableBody').innerHTML = `
@@ -37,7 +54,9 @@ export function setupActivityLogsModal() {
     // دکمه بستن
     const closeBtn = modal.querySelector('#closeActivityLogsModal');
     if (closeBtn) {
-        closeBtn.addEventListener('click', () => modalManager.close());
+        const newCloseBtn = closeBtn.cloneNode(true);
+        closeBtn.parentNode.replaceChild(newCloseBtn, closeBtn);
+        newCloseBtn.addEventListener('click', () => modalManager.close());
     }
 
     // تنظیم Intersection Observer برای اسکرول بی‌نهایت
@@ -61,7 +80,6 @@ async function loadMoreLogs() {
     if (sentinel) sentinel.style.display = 'block';
 
     try {
-        // فراخوانی API (که باید در js/api.js تعریف شده باشد)
         const response = await fetch(`/api/logs?offset=${logsCurrentOffset}&limit=20`, {
             headers: auth.getHeaders()
         });
@@ -71,7 +89,6 @@ async function loadMoreLogs() {
         
         const tbody = document.getElementById('activityLogsTableBody');
         
-        // پاک کردن لودینگ اولیه اگر اولین بار است
         if (logsCurrentOffset === 0) {
             tbody.innerHTML = '';
         }
@@ -83,8 +100,7 @@ async function loadMoreLogs() {
             result.data.forEach(log => {
                 const row = document.createElement('tr');
                 
-                // تعیین رنگ بج بر اساس نوع فعالیت
-                let badgeColor = '#6366F1'; // پیش‌فرض بنفش
+                let badgeColor = '#6366F1';
                 if (log.action_type.includes('حذف')) badgeColor = '#F44336';
                 else if (log.action_type.includes('ورود') || log.action_type.includes('خروج')) badgeColor = '#FF9800';
                 else if (log.action_type.includes('تکمیل') || log.action_type.includes('موفق')) badgeColor = '#4CAF50';
