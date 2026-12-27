@@ -1,6 +1,7 @@
 # main.py
+from datetime import datetime
 from typing import List
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -16,6 +17,7 @@ from auth import auth_router, AuthMiddleware
 from auth.dependencies import get_current_user, require_admin, require_manager_or_admin
 from auth.permissions import require_permission, has_permission
 from auth.hierarchy import build_scope, sql_in, check_customer, check_customer_id
+from database import log_activity
 
 app = FastAPI(title="CRM API", version="1.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=1000) # فشرده‌سازی پاسخ‌های بالای 1KB
@@ -194,15 +196,18 @@ async def search_customers_api(
     return {"results": results}
 
 @app.post("/api/customers")
-async def create_customer(customer: CustomerCreate, current_user: dict = Depends(get_current_user)):  # ✅
+async def create_customer(customer: CustomerCreate, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
         if not customer.date:
             customer.date = str(jdatetime.date.today())
-
         data = customer.model_dump()
-        data['representative'] = current_user['username']  # ✅ مشتری مالِ سازنده می‌شود
-
+        data['representative'] = current_user['username']
         customer_id = add_customer(data)
+        
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "افزودن مشتری", f"مشتری جدید '{data['first_name']} {data['last_name']}' اضافه شد", ip)
+                     
         return {"id": customer_id, "message": "✅ مشتری با موفقیت ثبت شد"}
     except Exception as e:
         print(f"❌ خطا: {e}")
@@ -212,7 +217,8 @@ async def create_customer(customer: CustomerCreate, current_user: dict = Depends
 async def edit_customer(
     customer_id: int,
     customer: CustomerCreate,
-    current_user: dict = Depends(require_permission('customer.edit'))
+    current_user: dict = Depends(require_permission('customer.edit')),
+    request: Request = None
 ):
     try:
         existing = get_customer_by_id(customer_id)
@@ -221,18 +227,22 @@ async def edit_customer(
         check_customer(build_scope(current_user), existing)
 
         data = customer.model_dump()
-        
-        # ✅ اصلاح: فقط مدیر کل و مدیر اجازه تغییر نماینده (واگذاری) را دارند
-        # اگر بازاریاب معمولی باشد، نماینده فعلی حفظ می‌شود و نمی‌تواند مشتری را واگذار کند
         if current_user['role'] not in ['admin', 'manager']:
             data['representative'] = existing['representative']
-            
-        # حفظ وضعیت اگر دسترسی نداشته باشد
         if not has_permission(current_user, 'customer.status'):
             data['status'] = existing['status']
             
+        labels = {'first_name': 'نام', 'last_name': 'نام خانوادگی', 'phone': 'تلفن', 'national_code': 'کد ملی', 
+                  'province': 'استان', 'city': 'شهر', 'category': 'دسته شغلی', 'business': 'نام فروشگاه', 
+                  'postal_code': 'کد پستی', 'status': 'وضعیت', 'representative': 'نماینده', 'address': 'آدرس'}
+        changes = get_changes(dict(existing), data, labels=labels)
+        
+        if changes != "بدون تغییر مشخص":
+            ip = request.client.host if request else "Unknown"
+            log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                         "ویرایش مشتری", f"مشتری {existing['first_name']} {existing['last_name']} | تغییرات: {changes}", ip)
+            
         update_customer(customer_id, data)
-
         return {"message": "✅ مشتری با موفقیت ویرایش شد"}
     except HTTPException:
         raise
@@ -241,11 +251,16 @@ async def edit_customer(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/api/customers/{customer_id}")
-async def delete_customer_api(customer_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def delete_customer_api(customer_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     existing = get_customer_by_id(customer_id)
     if not existing:
         raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-    check_customer(build_scope(current_user), existing)  # ✅
+    check_customer(build_scope(current_user), existing)
+    
+    ip = request.client.host if request else "Unknown"
+    log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                 "حذف مشتری", f"مشتری {existing['first_name']} {existing['last_name']} (کد: {customer_id}) حذف شد", ip)
+    
     delete_customer(customer_id)
     return {"message": "✅ مشتری با موفقیت حذف شد"}
 
@@ -329,17 +344,22 @@ async def api_funnel_stats(current_user: dict = Depends(get_current_user)):  # �
 
 
 @app.put("/api/funnel/customer/{customer_id}/status")
-async def api_update_status(customer_id: int, data: StatusUpdate, current_user: dict = Depends(get_current_user)):  # ✅
+async def api_update_status(customer_id: int, data: StatusUpdate, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
         existing = get_customer_by_id(customer_id)
         if not existing:
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer(build_scope(current_user), existing)  # ✅
+        check_customer(build_scope(current_user), existing)
 
         valid_statuses = ['جدید', 'تماس اولیه', 'نیازسنجی شده', 'پیگیری',
                           'پیش فاکتور ارسال شده', 'در انتظار پرداخت', 'فروش موفق', 'باخت']
         if data.status not in valid_statuses:
             raise HTTPException(status_code=400, detail=f"وضعیت نامعتبر. مقادیر مجاز: {', '.join(valid_statuses)}")
+
+        if existing['status'] != data.status:
+            ip = request.client.host if request else "Unknown"
+            log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                         "تغییر وضعیت مشتری", f"وضعیت مشتری {existing['first_name']} {existing['last_name']} از '{existing['status']}' به '{data.status}' تغییر کرد", ip)
 
         update_customer_status(customer_id, data.status)
         return {"message": "وضعیت با موفقیت به‌روزرسانی شد"}
@@ -477,14 +497,14 @@ async def get_invoices(page: int = 1, limit: int = 50, current_user: dict = Depe
 
 
 @app.post("/api/invoices")
-async def create_invoice(invoice: InvoiceCreate, current_user: dict = Depends(get_current_user)):  # ✅
+async def create_invoice(invoice: InvoiceCreate, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT id FROM customers WHERE id = ?", (invoice.customer_id,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer_id(build_scope(current_user), invoice.customer_id)  # ✅
+        check_customer_id(build_scope(current_user), invoice.customer_id)
 
         cursor.execute("SELECT id FROM invoices WHERE invoice_number = ?", (str(invoice.invoice_number),))
         if cursor.fetchone():
@@ -493,25 +513,18 @@ async def create_invoice(invoice: InvoiceCreate, current_user: dict = Depends(ge
         payment_methods_json = json.dumps([p.model_dump() for p in invoice.payment_methods], ensure_ascii=False)
 
         cursor.execute('''
-            INSERT INTO invoices (
-                customer_id, invoice_number, date, due_date, visitor,
-                shipping_province, shipping_city, shipping_phone, shipping_address,
-                type, payment_type, total_items, total_discount, total_price, payment_methods
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor,
-            invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address,
-            invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price,
-            payment_methods_json
-        ))
+            INSERT INTO invoices (customer_id, invoice_number, date, due_date, visitor, shipping_province, shipping_city, shipping_phone, shipping_address, type, payment_type, total_items, total_discount, total_price, payment_methods)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor, invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address, invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price, payment_methods_json))
         invoice_id = cursor.lastrowid
 
         for item in invoice.items:
-            cursor.execute('''
-                INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (invoice_id, item.name, item.qty, item.price, item.discount,
-                  item.total, item.discount_amount, item.final_price))
+            cursor.execute('INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+                          (invoice_id, item.name, item.qty, item.price, item.discount, item.total, item.discount_amount, item.final_price))
+
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "افزودن فاکتور", f"فاکتور شماره {invoice.invoice_number} به مبلغ {invoice.total_price} تومان ثبت شد", ip)
 
         conn.commit()
         return {"id": invoice_id, "invoice_number": str(invoice.invoice_number), "message": "فاکتور با موفقیت ثبت شد"}
@@ -552,15 +565,19 @@ async def get_invoice(invoice_id: int, current_user: dict = Depends(get_current_
 
 
 @app.delete("/api/invoices/{invoice_id}")
-async def delete_invoice(invoice_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def delete_invoice(invoice_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id, invoice_number, customer_id FROM invoices WHERE id = ?", (invoice_id,))  # ✅
+        cursor.execute("SELECT id, invoice_number, customer_id FROM invoices WHERE id = ?", (invoice_id,))
         invoice = cursor.fetchone()
         if not invoice:
             raise HTTPException(status_code=404, detail="فاکتور یافت نشد")
-        check_customer_id(build_scope(current_user), invoice['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), invoice['customer_id'])
+
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "حذف فاکتور", f"فاکتور شماره {invoice['invoice_number']} حذف شد", ip)
 
         cursor.execute("DELETE FROM invoice_items WHERE invoice_id = ?", (invoice_id,))
         cursor.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
@@ -577,7 +594,7 @@ async def delete_invoice(invoice_id: int, current_user: dict = Depends(get_curre
 
 
 @app.post("/api/invoices/{invoice_id}/payment")
-async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depends(get_current_user)):  # ✅
+async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
@@ -587,12 +604,11 @@ async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depen
         if amount <= 0:
             raise HTTPException(status_code=400, detail="مبلغ پرداختی باید بزرگتر از صفر باشد")
 
-        cursor.execute("""SELECT id, invoice_number, customer_id, total_price, payment_methods, paid_amount
-                          FROM invoices WHERE id = ?""", (invoice_id,))  # ✅ customer_id
+        cursor.execute("SELECT id, invoice_number, customer_id, total_price, payment_methods, paid_amount FROM invoices WHERE id = ?", (invoice_id,))
         invoice = cursor.fetchone()
         if not invoice:
             raise HTTPException(status_code=404, detail="فاکتور یافت نشد")
-        check_customer_id(build_scope(current_user), invoice['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), invoice['customer_id'])
 
         payment_methods = json.loads(invoice['payment_methods']) if invoice['payment_methods'] else []
         paid_amount = invoice['paid_amount'] or 0
@@ -601,8 +617,15 @@ async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depen
             raise HTTPException(status_code=400, detail=f"مبلغ پرداختی بیشتر از باقی‌مانده ({remaining} تومان) است")
 
         payment_methods.append({"method": method, "amount": amount, "note": note, "date": str(jdatetime.date.today())})
+        new_paid = paid_amount + amount
         cursor.execute('UPDATE invoices SET payment_methods = ?, paid_amount = ? WHERE id = ?',
-                       (json.dumps(payment_methods, ensure_ascii=False), paid_amount + amount, invoice_id))
+                       (json.dumps(payment_methods, ensure_ascii=False), new_paid, invoice_id))
+        
+        ip = request.client.host if request else "Unknown"
+        status_text = "تسویه کامل" if new_paid >= invoice['total_price'] else "تسویه ناقص"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     f"پرداخت فاکتور ({status_text})", f"مبلغ {amount} تومان به فاکتور {invoice['invoice_number']} اضافه شد. روش: {method}", ip)
+        
         conn.commit()
         return {"message": "پرداخت با موفقیت ثبت شد"}
     except HTTPException:
@@ -616,7 +639,7 @@ async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depen
 
 
 @app.post("/api/invoices/{invoice_id}/return")
-async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depends(get_current_user)):  # ✅
+async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
@@ -625,14 +648,18 @@ async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depen
         if not reason:
             raise HTTPException(status_code=400, detail="دلیل مرجوعی الزامی است")
 
-        cursor.execute("SELECT id, invoice_number, customer_id FROM invoices WHERE id = ?", (invoice_id,))  # ✅
+        cursor.execute("SELECT id, invoice_number, customer_id FROM invoices WHERE id = ?", (invoice_id,))
         invoice = cursor.fetchone()
         if not invoice:
             raise HTTPException(status_code=404, detail="فاکتور یافت نشد")
-        check_customer_id(build_scope(current_user), invoice['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), invoice['customer_id'])
 
-        cursor.execute('''UPDATE invoices SET is_returned = 1, return_reason = ?, return_note = ?, return_date = ?
-                          WHERE id = ?''', (reason, note, str(jdatetime.date.today()), invoice_id))
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "مرجوعی فاکتور", f"فاکتور شماره {invoice['invoice_number']} مرجوع شد. دلیل: {reason}", ip)
+
+        cursor.execute('UPDATE invoices SET is_returned = 1, return_reason = ?, return_note = ?, return_date = ? WHERE id = ?', 
+                      (reason, note, str(jdatetime.date.today()), invoice_id))
         conn.commit()
         return {"message": f"فاکتور شماره {invoice['invoice_number']} با موفقیت مرجوع شد"}
     except HTTPException:
@@ -648,23 +675,17 @@ async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depen
 # ویرایش فاکتور
 # ============================================
 @app.put("/api/invoices/{invoice_id}")
-async def update_invoice(invoice_id: int, invoice: InvoiceCreate, current_user: dict = Depends(get_current_user)):  # ✅
+async def update_invoice(invoice_id: int, invoice: InvoiceCreate, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id, customer_id FROM invoices WHERE id = ?", (invoice_id,))  # ✅ customer_id
-        old = cursor.fetchone()  # ✅
-        if not old:
+        cursor.execute("SELECT id, customer_id, invoice_number, total_price FROM invoices WHERE id = ?", (invoice_id,))
+        old_inv = cursor.fetchone()
+        if not old_inv:
             raise HTTPException(status_code=404, detail="فاکتور یافت نشد")
-        check_customer_id(build_scope(current_user), old['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), old_inv['customer_id'])
 
-        cursor.execute("SELECT id FROM customers WHERE id = ?", (invoice.customer_id,))
-        if not cursor.fetchone():
-            raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer_id(build_scope(current_user), invoice.customer_id)  # ✅ مشتری جدید هم باید مجاز باشد
-
-        cursor.execute("SELECT id FROM invoices WHERE invoice_number = ? AND id != ?",
-                       (str(invoice.invoice_number), invoice_id))
+        cursor.execute("SELECT id FROM invoices WHERE invoice_number = ? AND id != ?", (str(invoice.invoice_number), invoice_id))
         if cursor.fetchone():
             raise HTTPException(status_code=400, detail="شماره فاکتور تکراری است")
 
@@ -672,24 +693,16 @@ async def update_invoice(invoice_id: int, invoice: InvoiceCreate, current_user: 
         cursor.execute("DELETE FROM invoice_items WHERE invoice_id = ?", (invoice_id,))
 
         cursor.execute('''
-            UPDATE invoices SET
-                customer_id = ?, invoice_number = ?, date = ?, due_date = ?, visitor = ?,
-                shipping_province = ?, shipping_city = ?, shipping_phone = ?, shipping_address = ?,
-                type = ?, payment_type = ?, total_items = ?, total_discount = ?, total_price = ?, payment_methods = ?
-            WHERE id = ?
-        ''', (
-            invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor,
-            invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address,
-            invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price,
-            payment_methods_json, invoice_id
-        ))
+            UPDATE invoices SET customer_id = ?, invoice_number = ?, date = ?, due_date = ?, visitor = ?, shipping_province = ?, shipping_city = ?, shipping_phone = ?, shipping_address = ?, type = ?, payment_type = ?, total_items = ?, total_discount = ?, total_price = ?, payment_methods = ? WHERE id = ?
+        ''', (invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor, invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address, invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price, payment_methods_json, invoice_id))
 
         for item in invoice.items:
-            cursor.execute('''
-                INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (invoice_id, item.name, item.qty, item.price, item.discount,
-                  item.total, item.discount_amount, item.final_price))
+            cursor.execute('INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+                          (invoice_id, item.name, item.qty, item.price, item.discount, item.total, item.discount_amount, item.final_price))
+
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "ویرایش فاکتور", f"فاکتور شماره {old_inv['invoice_number']} ویرایش شد. مبلغ جدید: {invoice.total_price} تومان", ip)
 
         conn.commit()
         return {"id": invoice_id, "invoice_number": str(invoice.invoice_number), "message": "فاکتور با موفقیت ویرایش شد"}
@@ -764,25 +777,38 @@ async def api_get_task(task_id: int, current_user: dict = Depends(get_current_us
 
 
 @app.post("/api/tasks")
-async def api_create_task(task: TaskCreate, current_user: dict = Depends(get_current_user)):  # ✅
+async def api_create_task(task: TaskCreate, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
-        check_customer_id(build_scope(current_user), task.customer_id)  # ✅
+        check_customer_id(build_scope(current_user), task.customer_id)
         task_id = create_task(task.model_dump())
+        
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "افزودن تسک", f"تسک جدید '{task.title}' برای مشتری (کد: {task.customer_id}) ایجاد شد", ip)
+                     
         return {"id": task_id, "message": "✅ تسک با موفقیت ایجاد شد"}
-    except HTTPException:  # ✅
+    except HTTPException:
         raise
     except Exception as e:
         print(f"❌ خطا: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
 @app.put("/api/tasks/{task_id}")
-async def api_update_task(task_id: int, task: TaskUpdate, current_user: dict = Depends(get_current_user)):  # ✅
+async def api_update_task(task_id: int, task: TaskUpdate, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
         existing = get_task_by_id(task_id)
         if not existing:
             raise HTTPException(status_code=404, detail="تسک یافت نشد")
-        check_customer_id(build_scope(current_user), existing['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), existing['customer_id'])
+        
+        labels = {'title': 'عنوان', 'type': 'نوع', 'priority': 'اولویت', 'due_date': 'موعد', 'reminder': 'یادآور', 'note': 'یادداشت'}
+        changes = get_changes(dict(existing), task.model_dump(), labels=labels)
+        
+        if changes != "بدون تغییر مشخص":
+            ip = request.client.host if request else "Unknown"
+            log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                         "ویرایش تسک", f"تسک '{existing['title']}' ویرایش شد | تغییرات: {changes}", ip)
+                         
         update_task(task_id, task.model_dump())
         return {"message": "✅ تسک با موفقیت ویرایش شد"}
     except HTTPException:
@@ -791,14 +817,18 @@ async def api_update_task(task_id: int, task: TaskUpdate, current_user: dict = D
         print(f"❌ خطا: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
 @app.patch("/api/tasks/{task_id}/complete")
-async def api_complete_task(task_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def api_complete_task(task_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
         existing = get_task_by_id(task_id)
         if not existing:
             raise HTTPException(status_code=404, detail="تسک یافت نشد")
-        check_customer_id(build_scope(current_user), existing['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), existing['customer_id'])
+        
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "تکمیل تسک", f"تسک '{existing['title']}' به عنوان انجام‌شده علامت‌گذاری شد", ip)
+        
         complete_task(task_id)
         return {"message": "✅ تسک با موفقیت انجام شد"}
     except HTTPException:
@@ -807,14 +837,18 @@ async def api_complete_task(task_id: int, current_user: dict = Depends(get_curre
         print(f"❌ خطا: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
 @app.delete("/api/tasks/{task_id}")
-async def api_delete_task(task_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def api_delete_task(task_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     try:
         existing = get_task_by_id(task_id)
         if not existing:
             raise HTTPException(status_code=404, detail="تسک یافت نشد")
-        check_customer_id(build_scope(current_user), existing['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), existing['customer_id'])
+        
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "حذف تسک", f"تسک '{existing['title']}' حذف شد", ip)
+                     
         delete_task(task_id)
         return {"message": "✅ تسک با موفقیت حذف شد"}
     except HTTPException:
@@ -840,22 +874,27 @@ class InteractionCreate(BaseModel):
 # ============================================
 
 @app.post("/api/interactions")
-async def create_interaction(interaction: InteractionCreate, current_user: dict = Depends(get_current_user)):  # ✅
+async def create_interaction(interaction: InteractionCreate, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id FROM customers WHERE id = ?", (interaction.customer_id,))
-        if not cursor.fetchone():
+        cursor.execute("SELECT first_name, last_name FROM customers WHERE id = ?", (interaction.customer_id,))
+        cust = cursor.fetchone()
+        if not cust:
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer_id(build_scope(current_user), interaction.customer_id)  # ✅
+        check_customer_id(build_scope(current_user), interaction.customer_id)
 
         date_value = interaction.date or str(jdatetime.date.today())
         date_value = str(date_value).replace('/', '-')
 
-        cursor.execute('''INSERT INTO interactions (customer_id, type, date, description, result)
-                          VALUES (?, ?, ?, ?, ?)''',
+        cursor.execute('INSERT INTO interactions (customer_id, type, date, description, result) VALUES (?, ?, ?, ?, ?)',
                        (interaction.customer_id, interaction.type, date_value, interaction.note, interaction.result))
         interaction_id = cursor.lastrowid
+        
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "ثبت تعامل", f"تعامل '{interaction.type}' با نتیجه '{interaction.result}' برای مشتری {cust['first_name']} {cust['last_name']} ثبت شد", ip)
+                     
         conn.commit()
         return {"id": interaction_id, "message": "تعامل با موفقیت ثبت شد"}
     except HTTPException:
@@ -880,15 +919,19 @@ async def get_customer_interactions(customer_id: int, current_user: dict = Depen
 
 
 @app.delete("/api/interactions/{interaction_id}")
-async def delete_interaction(interaction_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def delete_interaction(interaction_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id, customer_id FROM interactions WHERE id = ?", (interaction_id,))  # ✅ customer_id
+        cursor.execute("SELECT id, customer_id FROM interactions WHERE id = ?", (interaction_id,))
         row = cursor.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="تعامل یافت نشد")
-        check_customer_id(build_scope(current_user), row['customer_id'])  # ✅
+        check_customer_id(build_scope(current_user), row['customer_id'])
+
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "حذف تعامل", f"تعامل با شناسه {interaction_id} حذف شد", ip)
 
         cursor.execute("DELETE FROM interactions WHERE id = ?", (interaction_id,))
         conn.commit()
@@ -904,14 +947,19 @@ async def delete_interaction(interaction_id: int, current_user: dict = Depends(g
 
 
 @app.delete("/api/interactions/customer/{customer_id}/clear")
-async def clear_customer_interactions(customer_id: int, current_user: dict = Depends(get_current_user)):  # ✅
+async def clear_customer_interactions(customer_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id FROM customers WHERE id = ?", (customer_id,))
-        if not cursor.fetchone():
+        cursor.execute("SELECT first_name, last_name FROM customers WHERE id = ?", (customer_id,))
+        cust = cursor.fetchone()
+        if not cust:
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer_id(build_scope(current_user), customer_id)  # ✅
+        check_customer_id(build_scope(current_user), customer_id)
+
+        ip = request.client.host if request else "Unknown"
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
+                     "پاک‌سازی تعاملات", f"تمامی تعاملات مشتری {cust['first_name']} {cust['last_name']} حذف شد", ip)
 
         cursor.execute("DELETE FROM interactions WHERE customer_id = ?", (customer_id,))
         conn.commit()
@@ -1059,3 +1107,81 @@ async def get_achieved_targets(current_user: dict = Depends(require_admin)):
             status_code=500, 
             detail=f"خطای داخلی: {str(e)}"
         )
+    
+# ============================================
+# توابع کمکی لاگ‌گیری
+# ============================================
+
+def get_changes(old_dict, new_dict, ignore_keys=None, labels=None):
+    """مقایسه دو دیکشنری و تولید رشته تغییرات به فارسی"""
+    ignore_keys = ignore_keys or ['updated_at', 'created_at', 'id']
+    labels = labels or {}
+    changes = []
+    
+    for key, new_val in new_dict.items():
+        if key in ignore_keys:
+            continue
+        old_val = old_dict.get(key)
+        if str(old_val).strip() != str(new_val).strip():
+            label = labels.get(key, key)
+            changes.append(f"{label}: '{old_val}' به '{new_val}'")
+            
+    return " | ".join(changes) if changes else "بدون تغییر مشخص"
+
+# ============================================
+# API دریافت لاگ فعالیت‌ها (با پشتیبانی از سلسله‌مراتب و اسکرول)
+# ============================================
+@app.get("/api/logs")
+async def get_activity_logs(
+    offset: int = 0, 
+    limit: int = 20, 
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        scope = build_scope(current_user)
+        conn = get_connection()
+        cursor = conn.cursor()
+        
+        # ساخت شرط WHERE برای فیلتر سلسله‌مراتبی
+        where_clause = ""
+        params = []
+        if scope is not None and 'user_ids' in scope:
+            ph, vals = sql_in(scope['user_ids'])
+            where_clause = f" WHERE user_id IN ({ph})"
+            params = vals
+            
+        # دریافت تعداد کل (حداکثر ۱۰۰ مورد برای بهینه‌سازی)
+        cursor.execute(f"SELECT COUNT(*) as count FROM activity_logs{where_clause}", params)
+        total_count = min(cursor.fetchone()['count'], 100) # سقف ۱۰۰ رکورد
+        
+        # دریافت داده‌ها با ترتیب نزولی (جدیدترین اول)
+        query = f"""
+            SELECT id, user_name, user_role, action_type, description, created_at, ip_address
+            FROM activity_logs{where_clause}
+            ORDER BY created_at DESC
+            LIMIT ? OFFSET ?
+        """
+        cursor.execute(query, params + [limit, offset])
+        rows = cursor.fetchall()
+        conn.close()
+        
+        logs = []
+        for row in rows:
+            row_dict = dict(row)
+            # فرمت‌دهی تاریخ به شمسی (اختیاری، اما زیباتر است)
+            try:
+                dt = datetime.fromisoformat(row_dict['created_at'].replace('Z', '+00:00'))
+                jd = jdatetime.datetime.fromgregorian(datetime=dt)
+                row_dict['created_at_jalali'] = jd.strftime('%Y/%m/%d %H:%M:%S')
+            except:
+                row_dict['created_at_jalali'] = row_dict['created_at']
+            logs.append(row_dict)
+            
+        return {
+            "data": logs,
+            "total": total_count,
+            "has_more": (offset + limit) < total_count
+        }
+    except Exception as e:
+        print(f"❌ خطا در get_activity_logs: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

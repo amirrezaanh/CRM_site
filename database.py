@@ -281,6 +281,23 @@ def init_database():
             VALUES ('admin', ?, 'مدیر سیستم', 'admin', 1, ?, ?)
         ''', (hashed_password, now, now))
         print("✅ کاربر admin با رمز 1234 ایجاد شد")
+
+    # ============================================
+    # 14. جدول لاگ فعالیت‌ها (Activity Logs)
+    # ============================================
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            user_name TEXT,
+            user_role TEXT,
+            action_type TEXT,
+            description TEXT,
+            ip_address TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    print("✅ جدول activity_logs ایجاد شد")
     
     conn.commit()
     conn.close()
@@ -772,3 +789,17 @@ def get_tasks_stats(scope=None):
     overdue = one(f"SELECT COUNT(*) as count FROM tasks WHERE REPLACE(due_date,'/','') < ? AND status='pending'{extra}", [today_num]+extra_p)
     conn.close()
     return {'pending': pending, 'today_pending': today_pending, 'today_completed': today_completed, 'overdue': overdue}
+
+def log_activity(user_id, user_name, user_role, action_type, description, ip_address="Unknown"):
+    """ثبت یک رکورد در جدول لاگ فعالیت‌ها"""
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO activity_logs (user_id, user_name, user_role, action_type, description, ip_address)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (user_id, user_name, user_role, action_type, description, ip_address))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"❌ خطا در ثبت لاگ: {e}")

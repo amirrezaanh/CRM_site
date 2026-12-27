@@ -53,6 +53,10 @@
                 </button>
             </div>
 
+            <button class="btn-excel" id="openActivityLogsBtn" style="border-color: rgba(16, 185, 129, 0.3); color: #10b981;">
+                <i class="fas fa-history"></i> مشاهده لاگ فعالیت‌ها
+            </button>
+
             <!-- جدول کاربران -->
             <div class="table-container">
                 <table class="customers-table">
@@ -204,6 +208,51 @@
         <div class="modal-footer">
             <button type="button" class="btn-cancel" id="cancelPermissionsModal">انصراف</button>
             <button type="button" class="btn-save" id="savePermissionsBtn"><i class="fas fa-save"></i> ذخیره دسترسی‌ها</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- مودال لاگ فعالیت‌ها                           -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="activityLogsModal">
+    <div class="modal-container" style="max-width: 900px; max-height: 85vh; display: flex; flex-direction: column;">
+        <div class="modal-header" style="flex-shrink: 0;">
+            <h2><i class="fas fa-shield-alt" style="color: #10b981;"></i> لاگ فعالیت‌های کاربران</h2>
+            <button class="modal-close" id="closeActivityLogsModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="modal-body" style="flex: 1; overflow-y: auto; padding: 0;" id="activityLogsContainer">
+            <table class="customers-table" style="margin: 0; border-radius: 0;">
+                <thead style="position: sticky; top: 0; background: #1E2130; z-index: 10;">
+                    <tr>
+                        <th style="width: 15%">کاربر و نقش</th>
+                        <th style="width: 15%">تاریخ و ساعت</th>
+                        <th style="width: 15%">نوع فعالیت</th>
+                        <th style="width: 45%">شرح فعالیت</th>
+                        <th style="width: 10%">IP</th>
+                    </tr>
+                </thead>
+                <tbody id="activityLogsTableBody">
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 30px; color: #6C7293;">
+                            <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #6366F1;"></i>
+                            <p style="margin-top: 10px;">در حال بارگذاری...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <!-- المان sentinel برای تشخیص اسکرول و لود بیشتر -->
+            <div id="logsScrollSentinel" style="height: 20px; text-align: center; padding: 10px; color: #6C7293; font-size: 12px; display: none;">
+                <i class="fas fa-spinner fa-spin"></i> در حال بارگذاری موارد بیشتر...
+            </div>
+            
+            <div id="logsEndMessage" style="text-align: center; padding: 20px; color: #4A4D6A; font-size: 12px; display: none;">
+                پایان لیست (حداکثر ۱۰۰ رکورد اخیر نمایش داده می‌شود)
+            </div>
         </div>
     </div>
 </div>

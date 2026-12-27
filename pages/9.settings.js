@@ -1,0 +1,133 @@
+// ============================================
+// ✅ مدیریت مودال لاگ فعالیت‌ها با Infinite Scroll
+// ============================================
+let logsCurrentOffset = 0;
+let logsIsLoading = false;
+let logsHasMore = true;
+let logsObserver = null;
+
+export async function loadSettings(container) {
+    setupActivityLogsModal(); // ✅ این خط را اضافه کنید
+}
+
+export function setupActivityLogsModal() {
+    const modal = document.getElementById('activityLogsModal');
+    if (!modal) return;
+
+    if (window.__logsModalManager) window.__logsModalManager.destroy();
+    const modalManager = new Modal('activityLogsModal');
+    window.__logsModalManager = modalManager;
+
+    // دکمه باز کردن
+    const openBtn = document.getElementById('openActivityLogsBtn');
+    if (openBtn) {
+        openBtn.addEventListener('click', () => {
+            logsCurrentOffset = 0;
+            logsHasMore = true;
+            document.getElementById('activityLogsTableBody').innerHTML = `
+                <tr><td colspan="5" style="text-align: center; padding: 30px; color: #6C7293;">
+                    <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #6366F1;"></i>
+                </td></tr>`;
+            document.getElementById('logsEndMessage').style.display = 'none';
+            modalManager.open();
+            loadMoreLogs();
+        });
+    }
+
+    // دکمه بستن
+    const closeBtn = modal.querySelector('#closeActivityLogsModal');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => modalManager.close());
+    }
+
+    // تنظیم Intersection Observer برای اسکرول بی‌نهایت
+    const sentinel = document.getElementById('logsScrollSentinel');
+    if (sentinel) {
+        logsObserver = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting && logsHasMore && !logsIsLoading) {
+                loadMoreLogs();
+            }
+        }, { root: document.getElementById('activityLogsContainer'), rootMargin: '100px' });
+        
+        logsObserver.observe(sentinel);
+    }
+}
+
+async function loadMoreLogs() {
+    if (logsIsLoading || !logsHasMore) return;
+    logsIsLoading = true;
+    
+    const sentinel = document.getElementById('logsScrollSentinel');
+    if (sentinel) sentinel.style.display = 'block';
+
+    try {
+        // فراخوانی API (که باید در js/api.js تعریف شده باشد)
+        const response = await fetch(`/api/logs?offset=${logsCurrentOffset}&limit=20`, {
+            headers: auth.getHeaders()
+        });
+        
+        if (!response.ok) throw new Error('خطا در دریافت لاگ');
+        const result = await response.json();
+        
+        const tbody = document.getElementById('activityLogsTableBody');
+        
+        // پاک کردن لودینگ اولیه اگر اولین بار است
+        if (logsCurrentOffset === 0) {
+            tbody.innerHTML = '';
+        }
+
+        if (result.data.length === 0 && logsCurrentOffset === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 30px; color: #6C7293;">هیچ فعالیتی ثبت نشده است</td></tr>`;
+            logsHasMore = false;
+        } else {
+            result.data.forEach(log => {
+                const row = document.createElement('tr');
+                
+                // تعیین رنگ بج بر اساس نوع فعالیت
+                let badgeColor = '#6366F1'; // پیش‌فرض بنفش
+                if (log.action_type.includes('حذف')) badgeColor = '#F44336';
+                else if (log.action_type.includes('ورود') || log.action_type.includes('خروج')) badgeColor = '#FF9800';
+                else if (log.action_type.includes('تکمیل') || log.action_type.includes('موفق')) badgeColor = '#4CAF50';
+
+                row.innerHTML = `
+                    <td>
+                        <div style="font-weight: 600; color: #FFFFFF; font-size: 13px;">${log.user_name || 'نامشخص'}</div>
+                        <div style="font-size: 11px; color: #6C7293;">${log.user_role || '-'}</div>
+                    </td>
+                    <td style="font-size: 12px; color: #A0A5D0; direction: ltr; text-align: right;">
+                        ${log.created_at_jalali || log.created_at}
+                    </td>
+                    <td>
+                        <span style="background: ${badgeColor}20; color: ${badgeColor}; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                            ${log.action_type}
+                        </span>
+                    </td>
+                    <td style="font-size: 12px; color: #E2E8F0; line-height: 1.6;">
+                        ${log.description || '-'}
+                    </td>
+                    <td style="font-size: 11px; color: #6C7293; direction: ltr; text-align: center;">
+                        ${log.ip_address || '-'}
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        logsCurrentOffset += 20;
+        logsHasMore = result.has_more;
+        
+        if (!logsHasMore) {
+            document.getElementById('logsEndMessage').style.display = 'block';
+            if (sentinel) sentinel.style.display = 'none';
+        }
+
+    } catch (error) {
+        console.error('❌ خطا در loadMoreLogs:', error);
+        if (logsCurrentOffset === 0) {
+            document.getElementById('activityLogsTableBody').innerHTML = `
+                <tr><td colspan="5" style="text-align: center; padding: 30px; color: #F44336;">خطا در بارگذاری لاگ‌ها</td></tr>`;
+        }
+    } finally {
+        logsIsLoading = false;
+    }
+}

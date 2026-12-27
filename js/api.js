@@ -468,3 +468,11 @@ export async function changePassword(data) {
         throw error;
     }
 }
+
+export async function getActivityLogs(offset = 0, limit = 20) {
+    const response = await fetch(`/api/logs?offset=${offset}&limit=${limit}`, {
+        headers: auth.getHeaders()
+    });
+    if (!response.ok) throw new Error('خطا در دریافت لاگ فعالیت‌ها');
+    return await response.json();
+}
