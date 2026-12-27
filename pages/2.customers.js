@@ -568,12 +568,25 @@ function setupCustomerModal() {
         const titleEl = document.getElementById('modalTitle');
         const submitBtn = document.getElementById('submitBtnText');
         
-        // ✅ تغییر هوشمند لیبل بر اساس نوع مودال
-        if (repLabel) {
-            if (title === 'افزودن مشتری جدید') {
-                repLabel.querySelector('span').textContent = 'واگذاری اولیه مشتری';
+        const currentUser = auth.user || auth.currentUser || {};
+        const isAdminOrManager = currentUser.role === 'admin' || currentUser.role === 'manager';
+
+        // ✅ مدیریت نمایش فیلد واگذاری بر اساس نقش کاربر
+        if (repLabel && repSelect) {
+            if (isAdminOrManager) {
+                repLabel.style.display = 'flex';
+                repSelect.style.display = 'block';
+                repSelect.disabled = false;
+                
+                if (title === 'افزودن مشتری جدید') {
+                    repLabel.querySelector('span').textContent = 'واگذاری اولیه مشتری';
+                } else {
+                    repLabel.querySelector('span').textContent = 'واگذاری مشتری';
+                }
             } else {
-                repLabel.querySelector('span').textContent = 'واگذاری مشتری';
+                // مخفی کردن کامل برای بازاریاب‌ها
+                repLabel.style.display = 'none';
+                repSelect.style.display = 'none';
             }
         }
 
@@ -586,8 +599,7 @@ function setupCustomerModal() {
             fillForm(data);
         } else {
             // در حالت افزودن، کاربر فعلی لاگین‌شده را پیش‌فرض قرار بده
-            const currentUser = auth.user || auth.currentUser || {};
-            if (repSelect) {
+            if (isAdminOrManager && repSelect) {
                 repSelect.value = currentUser.username || 'admin';
             }
         }

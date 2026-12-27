@@ -218,12 +218,19 @@ async def edit_customer(
         existing = get_customer_by_id(customer_id)
         if not existing:
             raise HTTPException(status_code=404, detail="مشتری یافت نشد")
-        check_customer(build_scope(current_user), existing)  # ✅
+        check_customer(build_scope(current_user), existing)
 
         data = customer.model_dump()
+        
+        # ✅ اصلاح: فقط مدیر کل و مدیر اجازه تغییر نماینده (واگذاری) را دارند
+        # اگر بازاریاب معمولی باشد، نماینده فعلی حفظ می‌شود و نمی‌تواند مشتری را واگذار کند
+        if current_user['role'] not in ['admin', 'manager']:
+            data['representative'] = existing['representative']
+            
+        # حفظ وضعیت اگر دسترسی نداشته باشد
         if not has_permission(current_user, 'customer.status'):
             data['status'] = existing['status']
-        data['representative'] = existing['representative']  # ✅ مالکیت مشتری عوض نشود
+            
         update_customer(customer_id, data)
 
         return {"message": "✅ مشتری با موفقیت ویرایش شد"}
