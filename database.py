@@ -803,3 +803,22 @@ def log_activity(user_id, user_name, user_role, action_type, description, ip_add
         conn.close()
     except Exception as e:
         print(f"❌ خطا در ثبت لاگ: {e}")
+
+def get_changes(old_dict, new_dict, ignore_keys=None, labels=None):
+    """مقایسه دو دیکشنری و تولید رشته تغییرات به فارسی"""
+    ignore_keys = ignore_keys or ['updated_at', 'created_at', 'id', 'password']
+    labels = labels or {}
+    changes = []
+    
+    for key, new_val in new_dict.items():
+        if key in ignore_keys:
+            continue
+        old_val = old_dict.get(key)
+        old_str = str(old_val).strip() if old_val is not None else ""
+        new_str = str(new_val).strip() if new_val is not None else ""
+        
+        if old_str != new_str:
+            label = labels.get(key, key)
+            changes.append(f"{label}: '{old_val}' به '{new_val}'")
+            
+    return " | ".join(changes) if changes else "بدون تغییر مشخص"        
