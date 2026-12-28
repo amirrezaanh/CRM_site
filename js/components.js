@@ -1401,7 +1401,7 @@ export async function loadUsersTable() {
         if (users.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="6" style="text-align:center;padding:30px;color:#6C7293;">
+                    <td colspan="7" style="text-align:center;padding:30px;color:#6C7293;">
                         <i class="fas fa-users" style="font-size:32px;display:block;margin-bottom:10px;color:#1E2130;"></i>
                         هیچ کاربری ثبت نشده است
                     </td>
@@ -1424,7 +1424,7 @@ export async function loadUsersTable() {
             const roleName = roleMap[user.role] || user.role;
             const fullName = user.full_name || '-';
             const lastLogin = user.last_login || '-';
-            const parentUser = users.find(u => u.id === user.parent_id);
+            const parentUser = users.find(p => p.id === user.parent_id);
             const parentLabel = user.role === 'admin'
                 ? '—'
                 : (parentUser ? escapeHtml(parentUser.full_name) : '<span style="color:#EF4444;">تعیین نشده</span>');
@@ -1454,7 +1454,8 @@ export async function loadUsersTable() {
                             <button class="action-btn" data-action="toggle" title="${isActive ? 'غیرفعال' : 'فعال'}" style="color:${isActive ? '#FF9800' : '#4CAF50'};">
                                 <i class="fas ${isActive ? 'fa-pause' : 'fa-play'}"></i>
                             </button>
-                            <button class="action-btn delete" onclick="window.openDeleteConfirmModal(${u.id}, '${u.full_name || u.username}')" title="حذف" style="color: #EF4444;">
+                            <!-- ✅ اصلاح شد: user به جای u -->
+                            <button class="action-btn delete" onclick="window.openDeleteConfirmModal(${user.id}, '${user.full_name || user.username}')" title="حذف" style="color: #EF4444;">
                                 <i class="fas fa-trash"></i>
                             </button>` : ''}
                         </div>
@@ -1476,12 +1477,11 @@ export async function loadUsersTable() {
                 if (action === 'permissions') {
                     window.openPermissionsModal(id);
                 } else if (action === 'edit') {
-                    openEditUserModal(id);
+                    window.openEditUserModal(id);
                 } else if (action === 'toggle') {
-                    toggleUserActive(id);
-                } else if (action === 'delete') {
-                    deleteUser(id);
+                    window.toggleUserActive(id);
                 }
+                // حذف دیگر اینجا هندل نمی‌شود چون مستقیماً onclick دارد
             });
         });
 
@@ -1489,7 +1489,7 @@ export async function loadUsersTable() {
         console.error('❌ خطا:', error);
         tbody.innerHTML = `
             <tr>
-                <td colspan="6" style="text-align:center;padding:30px;color:#EF4444;">
+                <td colspan="7" style="text-align:center;padding:30px;color:#EF4444;">
                     <i class="fas fa-exclamation-circle" style="font-size:24px;display:block;margin-bottom:10px;"></i>
                     خطا در بارگذاری کاربران
                 </td>
