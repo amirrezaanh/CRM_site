@@ -2455,7 +2455,6 @@ window.openDeleteConfirmModal = async function(userId, userName) {
     const modal = document.getElementById('deleteUserConfirmModal');
     if (!modal) return;
 
-    // نمایش لودینگ در مودال
     document.getElementById('deleteTargetUserName').textContent = userName;
     document.getElementById('deleteCustomersCount').textContent = '...';
     document.getElementById('deleteTasksCount').textContent = '...';
@@ -2466,15 +2465,14 @@ window.openDeleteConfirmModal = async function(userId, userName) {
     window.__deleteConfirmModalManager.open();
 
     try {
-        // دریافت وابستگی‌ها
         const res = await fetch(`/api/auth/users/${userId}/dependencies`, { headers: auth.getHeaders() });
         if (!res.ok) throw new Error('خطا');
         const deps = await res.json();
 
-        document.getElementById('deleteCustomersCount').textContent = toPersianDigits(deps.customers_count);
-        document.getElementById('deleteTasksCount').textContent = toPersianDigits(deps.tasks_count);
+        // استفاده از toLocaleString برای تبدیل به اعداد فارسی بدون نیاز به تابع خارجی
+        document.getElementById('deleteCustomersCount').textContent = Number(deps.customers_count).toLocaleString('fa-IR');
+        document.getElementById('deleteTasksCount').textContent = Number(deps.tasks_count).toLocaleString('fa-IR');
 
-        // اگر داده‌ای نداشت، مستقیم حذف کند (اختیاری، اما اینجا مودال را نگه می‌داریم برای یکنواختی)
         if (!deps.has_data) {
             document.getElementById('transferOptionLabel').style.display = 'none';
             document.getElementById('transferUserSelectContainer').style.display = 'none';
@@ -2483,7 +2481,6 @@ window.openDeleteConfirmModal = async function(userId, userName) {
             document.getElementById('transferOptionLabel').style.display = 'flex';
             document.getElementById('transferUserSelectContainer').style.display = 'block';
             
-            // پر کردن لیست کاربران برای انتقال
             const select = document.getElementById('transferToUser');
             select.innerHTML = '<option value="">انتخاب کاربر مقصد...</option>';
             
@@ -2491,10 +2488,11 @@ window.openDeleteConfirmModal = async function(userId, userName) {
             if (usersRes.ok) {
                 const allUsers = await usersRes.json();
                 allUsers.forEach(u => {
-                    if (u.id !== userId && u.is_active) { // خود کاربر و کاربران غیرفعال را نشان نده
+                    if (u.id !== userId && u.is_active) {
                         const opt = document.createElement('option');
                         opt.value = u.username;
-                        opt.textContent = `${u.full_name || u.username} (${u.role === 'admin' ? 'مدیر کل' : u.role === 'manager' ? 'مدیر' : 'بازاریاب'})`;
+                        const roleText = u.role === 'admin' ? 'مدیر کل' : u.role === 'manager' ? 'مدیر' : 'بازاریاب';
+                        opt.textContent = `${u.full_name || u.username} (${roleText})`;
                         select.appendChild(opt);
                     }
                 });
@@ -2507,26 +2505,19 @@ window.openDeleteConfirmModal = async function(userId, userName) {
     }
 };
 
-// راه‌اندازی رویدادهای مودال حذف (این تابع را یک بار در loadSettings یا init صدا بزنید)
 export function setupDeleteUserModal() {
     const modal = document.getElementById('deleteUserConfirmModal');
     if (!modal) return;
 
-    // مدیریت نمایش/مخفی کردن سلکت باکس بر اساس رادیو باتن
     const radioButtons = modal.querySelectorAll('input[name="deleteAction"]');
     const transferContainer = document.getElementById('transferUserSelectContainer');
     
     radioButtons.forEach(radio => {
         radio.addEventListener('change', function() {
-            if (this.value === 'transfer') {
-                transferContainer.style.display = 'block';
-            } else {
-                transferContainer.style.display = 'none';
-            }
+            transferContainer.style.display = this.value === 'transfer' ? 'block' : 'none';
         });
     });
 
-    // دکمه‌های بستن
     ['closeDeleteConfirmModal', 'cancelDeleteConfirm'].forEach(id => {
         const el = modal.querySelector(`#${id}`);
         if (el) {
@@ -2538,7 +2529,6 @@ export function setupDeleteUserModal() {
         }
     });
 
-    // دکمه تأیید حذف
     const confirmBtn = document.getElementById('confirmDeleteBtn');
     if (confirmBtn) {
         const newConfirmBtn = confirmBtn.cloneNode(true);
@@ -2554,13 +2544,10 @@ export function setupDeleteUserModal() {
                 return;
             }
 
-            if (action === 'cascade') {
-                if (!confirm('⚠️ آیا مطمئن هستید؟ تمامی مشتریان و داده‌های این کاربر برای همیشه حذف خواهند شد!')) {
-                    return;
-                }
+            if (action === 'cascade' && !confirm('⚠️ آیا مطمئن هستید؟ تمامی مشتریان و داده‌های این کاربر برای همیشه حذف خواهند شد!')) {
+                return;
             }
 
-            // غیرفعال کردن دکمه حین ارسال
             newConfirmBtn.disabled = true;
             newConfirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال حذف...';
 
@@ -2569,11 +2556,7 @@ export function setupDeleteUserModal() {
                 if (action === 'cascade') url.searchParams.append('cascade', 'true');
                 if (action === 'transfer' && transferTo) url.searchParams.append('transfer_to', transferTo);
 
-                const res = await fetch(url.toString(), {
-                    method: 'DELETE',
-                    headers: auth.getHeaders()
-                });
-
+                const res = await fetch(url.toString(), { method: 'DELETE', headers: auth.getHeaders() });
                 if (!res.ok) {
                     const err = await res.json();
                     throw new Error(err.detail || 'خطا در حذف کاربر');
@@ -2582,9 +2565,11 @@ export function setupDeleteUserModal() {
                 toast.success('کاربر با موفقیت حذف شد');
                 if (window.__deleteConfirmModalManager) window.__deleteConfirmModalManager.close();
                 
-                // رفرش جدول کاربران
-                if (typeof loadUsersTable === 'function') {
-                    await loadUsersTable();
+                // رفرش جدول کاربران (اگر تابع در scope موجود باشد)
+                if (typeof window.loadUsersTableRefresh === 'function') {
+                    window.loadUsersTableRefresh();
+                } else {
+                    location.reload(); // فال‌بک مطمئن
                 }
             } catch (error) {
                 toast.error('خطا: ' + error.message);

@@ -1,7 +1,7 @@
 // pages/9.settings.js
 'use strict';
 
-import { toast, Modal } from '../js/components.js';
+import { toast, Modal, setupDeleteUserModal } from '../js/components.js';
 import { auth } from '../js/auth.js';
 import { setupSettingsTabs, setupUserModal, setupChangePassword, loadUsersTable, setupPermissionsModal } from '../js/components.js';
 
@@ -19,8 +19,10 @@ export async function loadSettings(container) {
     setupUserModal();
     setupChangePassword();
     setupPermissionsModal();
-    setupActivityLogsModal(); // ✅ فراخوانی مودال لاگ
-    setupDeleteUserModal();
+    setupActivityLogsModal(); 
+    
+    // ✅ فراخوانی صحیح مودال حذف کاربر
+    setupDeleteUserModal(); 
 
     const canManageUsers = auth.isAdmin || auth.hasPermission('user.manage');
     const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');
@@ -42,7 +44,7 @@ export async function loadSettings(container) {
 }
 
 // ============================================
-// ✅ مدیریت مودال لاگ فعالیت‌ها با Infinite Scroll
+// ✅ مدیریت مودال لاگ فعالیت‌ها (کد قبلی شما)
 // ============================================
 let logsCurrentOffset = 0;
 let logsIsLoading = false;
@@ -97,23 +99,16 @@ function setupActivityLogsModal() {
 async function loadMoreLogs() {
     if (logsIsLoading || !logsHasMore) return;
     logsIsLoading = true;
-    
     const sentinel = document.getElementById('logsScrollSentinel');
     if (sentinel) sentinel.style.display = 'block';
 
     try {
-        const response = await fetch(`/api/logs?offset=${logsCurrentOffset}&limit=20`, {
-            headers: auth.getHeaders()
-        });
-        
+        const response = await fetch(`/api/logs?offset=${logsCurrentOffset}&limit=20`, { headers: auth.getHeaders() });
         if (!response.ok) throw new Error('خطا در دریافت لاگ');
         const result = await response.json();
-        
         const tbody = document.getElementById('activityLogsTableBody');
         
-        if (logsCurrentOffset === 0) {
-            tbody.innerHTML = '';
-        }
+        if (logsCurrentOffset === 0) tbody.innerHTML = '';
 
         if (result.data.length === 0 && logsCurrentOffset === 0) {
             tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 30px; color: #6C7293;">هیچ فعالیتی ثبت نشده است</td></tr>`;
@@ -121,7 +116,6 @@ async function loadMoreLogs() {
         } else {
             result.data.forEach(log => {
                 const row = document.createElement('tr');
-                
                 let badgeColor = '#6366F1';
                 if (log.action_type.includes('حذف')) badgeColor = '#F44336';
                 else if (log.action_type.includes('ورود') || log.action_type.includes('خروج')) badgeColor = '#FF9800';
@@ -132,20 +126,10 @@ async function loadMoreLogs() {
                         <div style="font-weight: 600; color: #FFFFFF; font-size: 13px;">${log.user_name || 'نامشخص'}</div>
                         <div style="font-size: 11px; color: #6C7293;">${log.user_role || '-'}</div>
                     </td>
-                    <td style="font-size: 12px; color: #A0A5D0; direction: ltr; text-align: right;">
-                        ${log.created_at_jalali || log.created_at}
-                    </td>
-                    <td>
-                        <span style="background: ${badgeColor}20; color: ${badgeColor}; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">
-                            ${log.action_type}
-                        </span>
-                    </td>
-                    <td style="font-size: 12px; color: #E2E8F0; line-height: 1.6;">
-                        ${log.description || '-'}
-                    </td>
-                    <td style="font-size: 11px; color: #6C7293; direction: ltr; text-align: center;">
-                        ${log.ip_address || '-'}
-                    </td>
+                    <td style="font-size: 12px; color: #A0A5D0; direction: ltr; text-align: right;">${log.created_at_jalali || log.created_at}</td>
+                    <td><span style="background: ${badgeColor}20; color: ${badgeColor}; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">${log.action_type}</span></td>
+                    <td style="font-size: 12px; color: #E2E8F0; line-height: 1.6;">${log.description || '-'}</td>
+                    <td style="font-size: 11px; color: #6C7293; direction: ltr; text-align: center;">${log.ip_address || '-'}</td>
                 `;
                 tbody.appendChild(row);
             });
@@ -153,17 +137,14 @@ async function loadMoreLogs() {
 
         logsCurrentOffset += 20;
         logsHasMore = result.has_more;
-        
         if (!logsHasMore) {
             document.getElementById('logsEndMessage').style.display = 'block';
             if (sentinel) sentinel.style.display = 'none';
         }
-
     } catch (error) {
         console.error('❌ خطا در loadMoreLogs:', error);
         if (logsCurrentOffset === 0) {
-            document.getElementById('activityLogsTableBody').innerHTML = `
-                <tr><td colspan="5" style="text-align: center; padding: 30px; color: #F44336;">خطا در بارگذاری لاگ‌ها</td></tr>`;
+            document.getElementById('activityLogsTableBody').innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 30px; color: #F44336;">خطا در بارگذاری لاگ‌ها</td></tr>`;
         }
     } finally {
         logsIsLoading = false;
