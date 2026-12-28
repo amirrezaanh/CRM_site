@@ -298,7 +298,7 @@ async def get_user_dependencies(
     user_id: int,
     current_user: Dict = Depends(require_user_manager)
 ):
-    """بررسی تعداد داده‌های متصل به یک کاربر قبل از حذف"""
+    """بررسی دقیق داده‌های متصل به یک کاربر قبل از حذف"""
     if not can_manage_user(current_user, user_id):
         raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
         
@@ -314,13 +314,21 @@ async def get_user_dependencies(
     user = dict(user)
     username = user['username']
     
-    # شمارش مشتریان
+    # ۱. شمارش مشتریان (تسک‌ها و تعاملات به صورت زنجیره‌ای به مشتری متصل هستند)
     cursor.execute("SELECT COUNT(*) as count FROM customers WHERE representative = ?", (username,))
     customers_count = cursor.fetchone()['count']
     
-    # شمارش تسک‌های تقویم شخصی
-    cursor.execute("SELECT COUNT(*) as count FROM calendar_tasks WHERE user_id = ?", (user_id,))
-    tasks_count = cursor.fetchone()['count']
+    # ۲. شمارش فاکتورها (متصل به مشتریان این نماینده)
+    cursor.execute("""
+        SELECT COUNT(*) as count FROM invoices i
+        INNER JOIN customers c ON i.customer_id = c.id
+        WHERE c.representative = ?
+    """, (username,))
+    invoices_count = cursor.fetchone()['count']
+    
+    # ۳. شمارش زیرمجموعه‌ها
+    cursor.execute("SELECT COUNT(*) as count FROM users WHERE parent_id = ?", (user_id,))
+    subordinates_count = cursor.fetchone()['count']
     
     conn.close()
     
@@ -328,8 +336,9 @@ async def get_user_dependencies(
         "username": username,
         "full_name": user['full_name'],
         "customers_count": customers_count,
-        "tasks_count": tasks_count,
-        "has_data": (customers_count > 0 or tasks_count > 0)
+        "invoices_count": invoices_count,
+        "subordinates_count": subordinates_count,
+        "has_data": (customers_count > 0 or invoices_count > 0 or subordinates_count > 0)
     }
 
 @router.delete('/users/{user_id}')
@@ -394,10 +403,27 @@ async def delete_user(
         # لاگ فعالیت
         ip = req.client.host if req else "Unknown"
         action_desc = f"کاربر '{t['full_name']}' حذف شد. "
+
+        # سناریو ۱: انتقال داده‌ها به کاربر دیگر
         if transfer_to:
-            action_desc += f"تمامی داده‌ها به کاربر '{transfer_to}' منتقل شد."
-        elif cascade:
-            action_desc += "تمامی داده‌های متصل نیز حذف شدند."
+            cursor.execute("SELECT id FROM users WHERE username = ?", (transfer_to,))
+            new_user = cursor.fetchone()
+            if not new_user:
+                raise HTTPException(400, "کاربر مقصد برای انتقال یافت نشد")
+            
+            new_user_id = new_user['id']
+            
+            # انتقال مشتریان (تسک‌ها و تعاملات به دلیل وابستگی به مشتری، خودکار منتقل می‌شوند)
+            cursor.execute("UPDATE customers SET representative = ? WHERE representative = ?", (transfer_to, username))
+            # انتقال زیرمجموعه‌ها به مدیر جدید
+            cursor.execute("UPDATE users SET parent_id = ? WHERE parent_id = ?", (new_user_id, user_id))
+        
+        # سناریو ۲: حذف کامل داده‌ها (Cascade)
+        if cascade:
+            # آزادسازی زیرمجموعه‌ها (حذف اکانت آن‌ها اشتباه است، فقط بالاسری را حذف می‌کنیم)
+            cursor.execute("UPDATE users SET parent_id = NULL WHERE parent_id = ?", (user_id,))
+            # حذف مشتریان (و به تبع آن تسک‌ها، تعاملات و فاکتورهایشان به دلیل ON DELETE CASCADE)
+            cursor.execute("DELETE FROM customers WHERE representative = ?", (username,))
             
         log_activity(current_user['id'], current_user['full_name'], current_user['role'], "حذف کاربر", action_desc, ip)
         

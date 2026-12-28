@@ -270,46 +270,50 @@
         
         <div class="modal-body">
             <p style="color: #E2E8F0; font-size: 14px; margin-bottom: 16px; line-height: 1.6;">
-                کاربر <strong id="deleteTargetUserName" style="color: #6366F1;"></strong> دارای اطلاعات ثبت‌شده در سیستم است. لطفاً یکی از روش‌های زیر را برای حذف انتخاب کنید:
+                کاربر <strong id="deleteTargetUserName" style="color: #6366F1;"></strong> دارای اطلاعات ثبت‌شده در سیستم است. لطفاً یکی از روش‌های زیر را انتخاب کنید:
             </p>
-            
-            <div style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 16px; margin-bottom: 20px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-users" style="margin-left: 6px;"></i>تعداد مشتریان:</span>
-                    <span id="deleteCustomersCount" style="color: #FFFFFF; font-weight: 700;">۰</span>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-tasks" style="margin-left: 6px;"></i>تسک‌های تقویم شخصی:</span>
-                    <span id="deleteTasksCount" style="color: #FFFFFF; font-weight: 700;">۰</span>
-                </div>
+
+            <!-- کانتینر پویا برای نمایش فقط داده‌های موجود -->
+            <div id="deleteDataSummary" style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 16px; margin-bottom: 20px; display: none;">
+                <!-- جاوااسکریپت این بخش را پر می‌کند -->
+            </div>
+
+            <!-- پیام جایگزین اگر داده‌ای نداشت -->
+            <div id="deleteNoDataMessage" style="display: none; text-align: center; color: #4CAF50; padding: 16px; background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.2); border-radius: 10px; margin-bottom: 20px;">
+                <i class="fas fa-check-circle" style="margin-left: 6px;"></i>
+                این کاربر هیچ داده‌ای (مشتری، فاکتور یا زیرمجموعه) ندارد و می‌تواند به راحتی حذف شود.
             </div>
 
             <form id="deleteUserForm">
                 <input type="hidden" id="deleteTargetUserId" value="">
                 
-                <div style="margin-bottom: 20px;">
-                    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 10px; cursor: pointer; margin-bottom: 10px; transition: all 0.2s;" id="transferOptionLabel">
-                        <input type="radio" name="deleteAction" value="transfer" checked style="accent-color: #6366F1; width: 18px; height: 18px;">
+                <!-- گزینه انتقال -->
+                <div id="transferOptionContainer" style="display: none; margin-bottom: 20px;">
+                    <label style="display: flex; align-items: flex-start; gap: 12px; padding: 14px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
+                        <input type="radio" name="deleteAction" value="transfer" checked style="accent-color: #6366F1; width: 18px; height: 18px; margin-top: 3px;">
                         <div style="flex: 1;">
-                            <div style="color: #FFFFFF; font-weight: 600; font-size: 14px;">انتقال به کاربر دیگر</div>
-                            <div style="color: #6C7293; font-size: 12px; margin-top: 2px;">تمامی مشتریان و تسک‌ها به کاربر جدید منتقل می‌شوند.</div>
+                            <div style="color: #FFFFFF; font-weight: 600; font-size: 14px; margin-bottom: 4px;">انتقال به کاربر دیگر (پیشنهادی)</div>
+                            <div style="color: #A0A5D0; font-size: 12px; line-height: 1.5;">تمامی مشتریان، فاکتورها و زیرمجموعه‌ها به کاربر جدید منتقل می‌شوند و هیچ داده‌ای از بین نمی‌رود.</div>
                         </div>
                     </label>
 
-                    <div id="transferUserSelectContainer" style="margin-top: 10px; padding-right: 28px;">
-                        <select id="transferToUser" class="form-control" style="width: 100%; padding: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #FFFFFF; font-family: 'Vazirmatn', sans-serif;">
+                    <div id="transferUserSelectContainer" style="margin-top: 12px;">
+                        <label style="color: #A0A5D0; font-size: 12px; margin-bottom: 6px; display: block;">انتخاب کاربر مقصد:</label>
+                        <!-- ✅ اصلاح رنگ سلکت باکس: پس‌زمینه تیره و متن سفید -->
+                        <select id="transferToUser" style="width: 100%; padding: 10px 12px; background: #1A1D2E; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #FFFFFF; font-family: 'Vazirmatn', sans-serif; font-size: 13px; outline: none; transition: border-color 0.2s;">
                             <option value="">در حال بارگذاری کاربران...</option>
                         </select>
                     </div>
-
-                    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                        <input type="radio" name="deleteAction" value="cascade" style="accent-color: #EF4444; width: 18px; height: 18px;">
-                        <div style="flex: 1;">
-                            <div style="color: #EF4444; font-weight: 600; font-size: 14px;">حذف کامل همراه با تمام اطلاعات</div>
-                            <div style="color: #6C7293; font-size: 12px; margin-top: 2px;">تمامی مشتریان، فاکتورها و تسک‌های این کاربر برای همیشه حذف خواهند شد.</div>
-                        </div>
-                    </label>
                 </div>
+
+                <!-- گزینه حذف کامل -->
+                <label style="display: flex; align-items: flex-start; gap: 12px; padding: 14px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
+                    <input type="radio" name="deleteAction" value="cascade" style="accent-color: #EF4444; width: 18px; height: 18px; margin-top: 3px;">
+                    <div style="flex: 1;">
+                        <div style="color: #EF4444; font-weight: 600; font-size: 14px; margin-bottom: 4px;">حذف کامل همراه با تمام اطلاعات</div>
+                        <div style="color: #A0A5D0; font-size: 12px; line-height: 1.5;">تمامی مشتریان، فاکتورها و ارتباطات این کاربر برای همیشه حذف می‌شوند. (زیرمجموعه‌ها آزاد می‌شوند)</div>
+                    </div>
+                </label>
             </form>
         </div>
         

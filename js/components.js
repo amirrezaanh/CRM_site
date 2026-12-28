@@ -2456,9 +2456,14 @@ window.openDeleteConfirmModal = async function(userId, userName) {
     if (!modal) return;
 
     document.getElementById('deleteTargetUserName').textContent = userName;
-    document.getElementById('deleteCustomersCount').textContent = '...';
-    document.getElementById('deleteTasksCount').textContent = '...';
     document.getElementById('deleteTargetUserId').value = userId;
+
+    // ریست کردن UI
+    const summaryDiv = document.getElementById('deleteDataSummary');
+    summaryDiv.innerHTML = '';
+    summaryDiv.style.display = 'none';
+    document.getElementById('deleteNoDataMessage').style.display = 'none';
+    document.getElementById('transferOptionContainer').style.display = 'none';
 
     if (window.__deleteConfirmModalManager) window.__deleteConfirmModalManager.destroy();
     window.__deleteConfirmModalManager = new Modal('deleteUserConfirmModal');
@@ -2469,18 +2474,47 @@ window.openDeleteConfirmModal = async function(userId, userName) {
         if (!res.ok) throw new Error('خطا');
         const deps = await res.json();
 
-        // استفاده از toLocaleString برای تبدیل به اعداد فارسی بدون نیاز به تابع خارجی
-        document.getElementById('deleteCustomersCount').textContent = Number(deps.customers_count).toLocaleString('fa-IR');
-        document.getElementById('deleteTasksCount').textContent = Number(deps.tasks_count).toLocaleString('fa-IR');
+        let hasAnyData = false;
+        let summaryHTML = '<div style="display: flex; flex-direction: column; gap: 10px;">';
 
-        if (!deps.has_data) {
-            document.getElementById('transferOptionLabel').style.display = 'none';
-            document.getElementById('transferUserSelectContainer').style.display = 'none';
-            document.querySelector('input[name="deleteAction"][value="cascade"]').checked = true;
-        } else {
-            document.getElementById('transferOptionLabel').style.display = 'flex';
-            document.getElementById('transferUserSelectContainer').style.display = 'block';
-            
+        // ۱. نمایش فقط اگر مشتری دارد
+        if (deps.customers_count > 0) {
+            hasAnyData = true;
+            summaryHTML += `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-users" style="margin-left: 8px; color: #6366F1;"></i>مشتریان (به همراه تسک‌ها و تعاملات)</span>
+                    <span style="color: #FFFFFF; font-weight: 700; background: rgba(99,102,241,0.2); padding: 2px 10px; border-radius: 12px; font-size: 12px;">${Number(deps.customers_count).toLocaleString('fa-IR')} مورد</span>
+                </div>`;
+        }
+
+        // ۲. نمایش فقط اگر فاکتور دارد
+        if (deps.invoices_count > 0) {
+            hasAnyData = true;
+            summaryHTML += `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-file-invoice" style="margin-left: 8px; color: #FF9800;"></i>فاکتورها (تمامی وضعیت‌ها)</span>
+                    <span style="color: #FFFFFF; font-weight: 700; background: rgba(255,152,0,0.2); padding: 2px 10px; border-radius: 12px; font-size: 12px;">${Number(deps.invoices_count).toLocaleString('fa-IR')} مورد</span>
+                </div>`;
+        }
+
+        // ۳. نمایش فقط اگر زیرمجموعه دارد
+        if (deps.subordinates_count > 0) {
+            hasAnyData = true;
+            summaryHTML += `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-sitemap" style="margin-left: 8px; color: #10b981;"></i>کاربران زیرمجموعه</span>
+                    <span style="color: #FFFFFF; font-weight: 700; background: rgba(16,185,129,0.2); padding: 2px 10px; border-radius: 12px; font-size: 12px;">${Number(deps.subordinates_count).toLocaleString('fa-IR')} نفر</span>
+                </div>`;
+        }
+
+        summaryHTML += '</div>';
+
+        if (hasAnyData) {
+            summaryDiv.innerHTML = summaryHTML;
+            summaryDiv.style.display = 'block';
+            document.getElementById('transferOptionContainer').style.display = 'block';
+
+            // پر کردن لیست کاربران برای انتقال
             const select = document.getElementById('transferToUser');
             select.innerHTML = '<option value="">انتخاب کاربر مقصد...</option>';
             
@@ -2497,7 +2531,12 @@ window.openDeleteConfirmModal = async function(userId, userName) {
                     }
                 });
             }
+        } else {
+            // اگر هیچ داده‌ای نداشت، پیام سبز را نشان بده و گزینه حذف کامل را پیش‌فرض کن
+            document.getElementById('deleteNoDataMessage').style.display = 'block';
+            document.querySelector('input[name="deleteAction"][value="cascade"]').checked = true;
         }
+
     } catch (error) {
         console.error('❌ خطا در دریافت وابستگی‌ها:', error);
         toast.error('خطا در بارگذاری اطلاعات کاربر');
