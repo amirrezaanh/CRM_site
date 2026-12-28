@@ -257,3 +257,67 @@
         </div>
     </div>
 </div>
+
+<!-- ============================================ -->
+<!-- مودال تأیید حذف کاربر با انتقال یا حذف کامل   -->
+<!-- ============================================ -->
+<div class="modal-overlay" id="deleteUserConfirmModal">
+    <div class="modal-container" style="max-width: 600px;">
+        <div class="modal-header" style="border-bottom: 1px solid rgba(239, 68, 68, 0.2);">
+            <h2 style="color: #EF4444;"><i class="fas fa-exclamation-triangle"></i> هشدار حذف کاربر</h2>
+            <button class="modal-close" id="closeDeleteConfirmModal"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="modal-body">
+            <p style="color: #E2E8F0; font-size: 14px; margin-bottom: 16px; line-height: 1.6;">
+                کاربر <strong id="deleteTargetUserName" style="color: #6366F1;"></strong> دارای اطلاعات ثبت‌شده در سیستم است. لطفاً یکی از روش‌های زیر را برای حذف انتخاب کنید:
+            </p>
+            
+            <div style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-users" style="margin-left: 6px;"></i>تعداد مشتریان:</span>
+                    <span id="deleteCustomersCount" style="color: #FFFFFF; font-weight: 700;">۰</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: #A0A5D0; font-size: 13px;"><i class="fas fa-tasks" style="margin-left: 6px;"></i>تسک‌های تقویم شخصی:</span>
+                    <span id="deleteTasksCount" style="color: #FFFFFF; font-weight: 700;">۰</span>
+                </div>
+            </div>
+
+            <form id="deleteUserForm">
+                <input type="hidden" id="deleteTargetUserId" value="">
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 10px; cursor: pointer; margin-bottom: 10px; transition: all 0.2s;" id="transferOptionLabel">
+                        <input type="radio" name="deleteAction" value="transfer" checked style="accent-color: #6366F1; width: 18px; height: 18px;">
+                        <div style="flex: 1;">
+                            <div style="color: #FFFFFF; font-weight: 600; font-size: 14px;">انتقال به کاربر دیگر</div>
+                            <div style="color: #6C7293; font-size: 12px; margin-top: 2px;">تمامی مشتریان و تسک‌ها به کاربر جدید منتقل می‌شوند.</div>
+                        </div>
+                    </label>
+
+                    <div id="transferUserSelectContainer" style="margin-top: 10px; padding-right: 28px;">
+                        <select id="transferToUser" class="form-control" style="width: 100%; padding: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #FFFFFF; font-family: 'Vazirmatn', sans-serif;">
+                            <option value="">در حال بارگذاری کاربران...</option>
+                        </select>
+                    </div>
+
+                    <label style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
+                        <input type="radio" name="deleteAction" value="cascade" style="accent-color: #EF4444; width: 18px; height: 18px;">
+                        <div style="flex: 1;">
+                            <div style="color: #EF4444; font-weight: 600; font-size: 14px;">حذف کامل همراه با تمام اطلاعات</div>
+                            <div style="color: #6C7293; font-size: 12px; margin-top: 2px;">تمامی مشتریان، فاکتورها و تسک‌های این کاربر برای همیشه حذف خواهند شد.</div>
+                        </div>
+                    </label>
+                </div>
+            </form>
+        </div>
+        
+        <div class="modal-footer" style="justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn-cancel" id="cancelDeleteConfirm">انصراف</button>
+            <button type="button" class="btn-save" id="confirmDeleteBtn" style="background: #EF4444; border-color: #EF4444;">
+                <i class="fas fa-trash"></i> تأیید و حذف
+            </button>
+        </div>
+    </div>
+</div>

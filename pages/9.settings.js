@@ -20,6 +20,7 @@ export async function loadSettings(container) {
     setupChangePassword();
     setupPermissionsModal();
     setupActivityLogsModal(); // ✅ فراخوانی مودال لاگ
+    setupDeleteUserModal();
 
     const canManageUsers = auth.isAdmin || auth.hasPermission('user.manage');
     const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');

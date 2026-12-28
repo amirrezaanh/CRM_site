@@ -293,15 +293,62 @@ async def update_user(user_id: int, user_data: UserUpdate, current_user: Dict = 
     d['permissions'] = parse_permissions(d.get('permissions'))
     return UserResponse(**d)
 
+@router.get('/users/{user_id}/dependencies')
+async def get_user_dependencies(
+    user_id: int,
+    current_user: Dict = Depends(require_user_manager)
+):
+    """بررسی تعداد داده‌های متصل به یک کاربر قبل از حذف"""
+    if not can_manage_user(current_user, user_id):
+        raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
+        
+    conn = get_connection()
+    cursor = conn.cursor()
+    
+    cursor.execute("SELECT id, username, full_name FROM users WHERE id = ?", (user_id,))
+    user = cursor.fetchone()
+    if not user:
+        conn.close()
+        raise HTTPException(404, "کاربر یافت نشد")
+    
+    user = dict(user)
+    username = user['username']
+    
+    # شمارش مشتریان
+    cursor.execute("SELECT COUNT(*) as count FROM customers WHERE representative = ?", (username,))
+    customers_count = cursor.fetchone()['count']
+    
+    # شمارش تسک‌های تقویم شخصی
+    cursor.execute("SELECT COUNT(*) as count FROM calendar_tasks WHERE user_id = ?", (user_id,))
+    tasks_count = cursor.fetchone()['count']
+    
+    conn.close()
+    
+    return {
+        "username": username,
+        "full_name": user['full_name'],
+        "customers_count": customers_count,
+        "tasks_count": tasks_count,
+        "has_data": (customers_count > 0 or tasks_count > 0)
+    }
+
 @router.delete('/users/{user_id}')
-async def delete_user(user_id: int, current_user: Dict = Depends(require_user_manager), req: Request = None):
+async def delete_user(
+    user_id: int,
+    cascade: bool = False,
+    transfer_to: str = None,
+    current_user: Dict = Depends(require_user_manager),
+    req: Request = None
+):
+    """حذف کاربر با قابلیت انتقال داده‌ها یا حذف کامل آن‌ها"""
     if user_id == current_user['id']:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="نمی‌توانید خودتان را حذف کنید")
+        raise HTTPException(status_code=400, detail="نمی‌توانید خودتان را حذف کنید")
     
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, role, full_name FROM users WHERE id = ?", (user_id,))
-    target = cursor.fetchone() # ✅ باگ نسخه قبلی (fetchone تکراری) اصلاح شد
+    
+    cursor.execute("SELECT id, role, username, full_name FROM users WHERE id = ?", (user_id,))
+    target = cursor.fetchone()
     
     if not target:
         conn.close()
@@ -313,16 +360,58 @@ async def delete_user(user_id: int, current_user: Dict = Depends(require_user_ma
         raise HTTPException(403, "فقط مدیر کل می‌تواند مدیر کل را حذف کند")
     
     if not can_manage_user(current_user, user_id):
+        conn.close()
         raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
     
-    ip = req.client.host if req else "Unknown"
-    log_activity(current_user['id'], current_user['full_name'], current_user['role'], "حذف کاربر", f"کاربر '{t['full_name']}' حذف شد", ip)
+    username = t['username']
     
-    cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
-    conn.commit()
-    conn.close()
-    
-    return {"message": "کاربر با موفقیت حذف شد"}
+    try:
+        # سناریو ۱: انتقال داده‌ها به کاربر دیگر
+        if transfer_to:
+            cursor.execute("SELECT id FROM users WHERE username = ?", (transfer_to,))
+            new_user = cursor.fetchone()
+            if not new_user:
+                raise HTTPException(400, "کاربر مقصد برای انتقال یافت نشد")
+            
+            new_user_id = new_user['id']
+            
+            # انتقال مشتریان
+            cursor.execute("UPDATE customers SET representative = ? WHERE representative = ?", (transfer_to, username))
+            # انتقال تسک‌های تقویم
+            cursor.execute("UPDATE calendar_tasks SET user_id = ? WHERE user_id = ?", (new_user_id, user_id))
+            
+        # سناریو ۲: حذف کامل داده‌ها (Cascade)
+        if cascade:
+            # حذف تسک‌های تقویم
+            cursor.execute("DELETE FROM calendar_tasks WHERE user_id = ?", (user_id,))
+            # حذف مشتریان (به لطف ON DELETE CASCADE در دیتابیس، تسک‌ها و تعاملات و فاکتورهای آن‌ها هم حذف می‌شوند)
+            cursor.execute("DELETE FROM customers WHERE representative = ?", (username,))
+        
+        # در نهایت حذف خود کاربر
+        cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+        
+        # لاگ فعالیت
+        ip = req.client.host if req else "Unknown"
+        action_desc = f"کاربر '{t['full_name']}' حذف شد. "
+        if transfer_to:
+            action_desc += f"تمامی داده‌ها به کاربر '{transfer_to}' منتقل شد."
+        elif cascade:
+            action_desc += "تمامی داده‌های متصل نیز حذف شدند."
+            
+        log_activity(current_user['id'], current_user['full_name'], current_user['role'], "حذف کاربر", action_desc, ip)
+        
+        return {"message": "کاربر با موفقیت حذف شد"}
+        
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as e:
+        conn.rollback()
+        print(f"❌ خطا در حذف کاربر: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        conn.close()
 
 @router.patch('/users/{user_id}/toggle-active')
 async def toggle_user_active(user_id: int, current_user: Dict = Depends(require_user_manager), req: Request = None):

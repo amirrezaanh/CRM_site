@@ -1454,7 +1454,7 @@ export async function loadUsersTable() {
                             <button class="action-btn" data-action="toggle" title="${isActive ? 'غیرفعال' : 'فعال'}" style="color:${isActive ? '#FF9800' : '#4CAF50'};">
                                 <i class="fas ${isActive ? 'fa-pause' : 'fa-play'}"></i>
                             </button>
-                            <button class="action-btn delete" data-action="delete" title="حذف" ${auth.user?.id === user.id ? 'style="display:none;"' : ''}>
+                            <button class="action-btn delete" onclick="window.openDeleteConfirmModal(${u.id}, '${u.full_name || u.username}')" title="حذف" style="color: #EF4444;">
                                 <i class="fas fa-trash"></i>
                             </button>` : ''}
                         </div>
@@ -2445,5 +2445,153 @@ async function loadSupervisors(role, selectedId) {
     } catch (e) {
         sel.innerHTML = '<option value="">خطا در ارتباط با سرور</option>';
         toast.error('خطا در دریافت لیست بالاسری‌ها');
+    }
+}
+
+// ============================================
+// ✅ مدیریت مودال حذف پیشرفته کاربر
+// ============================================
+window.openDeleteConfirmModal = async function(userId, userName) {
+    const modal = document.getElementById('deleteUserConfirmModal');
+    if (!modal) return;
+
+    // نمایش لودینگ در مودال
+    document.getElementById('deleteTargetUserName').textContent = userName;
+    document.getElementById('deleteCustomersCount').textContent = '...';
+    document.getElementById('deleteTasksCount').textContent = '...';
+    document.getElementById('deleteTargetUserId').value = userId;
+
+    if (window.__deleteConfirmModalManager) window.__deleteConfirmModalManager.destroy();
+    window.__deleteConfirmModalManager = new Modal('deleteUserConfirmModal');
+    window.__deleteConfirmModalManager.open();
+
+    try {
+        // دریافت وابستگی‌ها
+        const res = await fetch(`/api/auth/users/${userId}/dependencies`, { headers: auth.getHeaders() });
+        if (!res.ok) throw new Error('خطا');
+        const deps = await res.json();
+
+        document.getElementById('deleteCustomersCount').textContent = toPersianDigits(deps.customers_count);
+        document.getElementById('deleteTasksCount').textContent = toPersianDigits(deps.tasks_count);
+
+        // اگر داده‌ای نداشت، مستقیم حذف کند (اختیاری، اما اینجا مودال را نگه می‌داریم برای یکنواختی)
+        if (!deps.has_data) {
+            document.getElementById('transferOptionLabel').style.display = 'none';
+            document.getElementById('transferUserSelectContainer').style.display = 'none';
+            document.querySelector('input[name="deleteAction"][value="cascade"]').checked = true;
+        } else {
+            document.getElementById('transferOptionLabel').style.display = 'flex';
+            document.getElementById('transferUserSelectContainer').style.display = 'block';
+            
+            // پر کردن لیست کاربران برای انتقال
+            const select = document.getElementById('transferToUser');
+            select.innerHTML = '<option value="">انتخاب کاربر مقصد...</option>';
+            
+            const usersRes = await fetch('/api/auth/users', { headers: auth.getHeaders() });
+            if (usersRes.ok) {
+                const allUsers = await usersRes.json();
+                allUsers.forEach(u => {
+                    if (u.id !== userId && u.is_active) { // خود کاربر و کاربران غیرفعال را نشان نده
+                        const opt = document.createElement('option');
+                        opt.value = u.username;
+                        opt.textContent = `${u.full_name || u.username} (${u.role === 'admin' ? 'مدیر کل' : u.role === 'manager' ? 'مدیر' : 'بازاریاب'})`;
+                        select.appendChild(opt);
+                    }
+                });
+            }
+        }
+    } catch (error) {
+        console.error('❌ خطا در دریافت وابستگی‌ها:', error);
+        toast.error('خطا در بارگذاری اطلاعات کاربر');
+        window.__deleteConfirmModalManager.close();
+    }
+};
+
+// راه‌اندازی رویدادهای مودال حذف (این تابع را یک بار در loadSettings یا init صدا بزنید)
+export function setupDeleteUserModal() {
+    const modal = document.getElementById('deleteUserConfirmModal');
+    if (!modal) return;
+
+    // مدیریت نمایش/مخفی کردن سلکت باکس بر اساس رادیو باتن
+    const radioButtons = modal.querySelectorAll('input[name="deleteAction"]');
+    const transferContainer = document.getElementById('transferUserSelectContainer');
+    
+    radioButtons.forEach(radio => {
+        radio.addEventListener('change', function() {
+            if (this.value === 'transfer') {
+                transferContainer.style.display = 'block';
+            } else {
+                transferContainer.style.display = 'none';
+            }
+        });
+    });
+
+    // دکمه‌های بستن
+    ['closeDeleteConfirmModal', 'cancelDeleteConfirm'].forEach(id => {
+        const el = modal.querySelector(`#${id}`);
+        if (el) {
+            const newEl = el.cloneNode(true);
+            el.parentNode.replaceChild(newEl, el);
+            newEl.addEventListener('click', () => {
+                if (window.__deleteConfirmModalManager) window.__deleteConfirmModalManager.close();
+            });
+        }
+    });
+
+    // دکمه تأیید حذف
+    const confirmBtn = document.getElementById('confirmDeleteBtn');
+    if (confirmBtn) {
+        const newConfirmBtn = confirmBtn.cloneNode(true);
+        confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+        
+        newConfirmBtn.addEventListener('click', async function() {
+            const userId = document.getElementById('deleteTargetUserId').value;
+            const action = modal.querySelector('input[name="deleteAction"]:checked').value;
+            const transferTo = document.getElementById('transferToUser').value;
+
+            if (action === 'transfer' && !transferTo) {
+                toast.warning('لطفاً کاربر مقصد را برای انتقال انتخاب کنید');
+                return;
+            }
+
+            if (action === 'cascade') {
+                if (!confirm('⚠️ آیا مطمئن هستید؟ تمامی مشتریان و داده‌های این کاربر برای همیشه حذف خواهند شد!')) {
+                    return;
+                }
+            }
+
+            // غیرفعال کردن دکمه حین ارسال
+            newConfirmBtn.disabled = true;
+            newConfirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال حذف...';
+
+            try {
+                const url = new URL(`/api/auth/users/${userId}`, window.location.origin);
+                if (action === 'cascade') url.searchParams.append('cascade', 'true');
+                if (action === 'transfer' && transferTo) url.searchParams.append('transfer_to', transferTo);
+
+                const res = await fetch(url.toString(), {
+                    method: 'DELETE',
+                    headers: auth.getHeaders()
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || 'خطا در حذف کاربر');
+                }
+
+                toast.success('کاربر با موفقیت حذف شد');
+                if (window.__deleteConfirmModalManager) window.__deleteConfirmModalManager.close();
+                
+                // رفرش جدول کاربران
+                if (typeof loadUsersTable === 'function') {
+                    await loadUsersTable();
+                }
+            } catch (error) {
+                toast.error('خطا: ' + error.message);
+            } finally {
+                newConfirmBtn.disabled = false;
+                newConfirmBtn.innerHTML = '<i class="fas fa-trash"></i> تأیید و حذف';
+            }
+        });
     }
 }
