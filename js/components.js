@@ -1424,7 +1424,7 @@ export async function loadUsersTable() {
             const roleName = roleMap[user.role] || user.role;
             const fullName = user.full_name || '-';
             const lastLogin = user.last_login || '-';
-            const parentUser = users.find(p => p.id === user.parent_id);
+            const parentUser = users.find(p => p.id == user.parent_id);
             const parentLabel = user.role === 'admin'
                 ? '—'
                 : (parentUser ? escapeHtml(parentUser.full_name) : '<span style="color:#EF4444;">تعیین نشده</span>');

@@ -212,7 +212,8 @@ def init_database():
         'return_date': 'TEXT',
         'is_cancelled': 'INTEGER DEFAULT 0',
         'due_date': 'TEXT',
-        'payment_methods': 'TEXT'
+        'payment_methods': 'TEXT',
+        'created_by': 'TEXT'
     }
     
     for col_name, col_type in columns_to_add.items():

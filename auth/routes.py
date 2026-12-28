@@ -384,16 +384,20 @@ async def delete_user(
             
             new_user_id = new_user['id']
             
-            # انتقال مشتریان
+            # انتقال مشتریان (تسک‌ها و تعاملات به دلیل وابستگی به مشتری، خودکار منتقل می‌شوند)
             cursor.execute("UPDATE customers SET representative = ? WHERE representative = ?", (transfer_to, username))
-            # انتقال تسک‌های تقویم
+            # انتقال تسک‌های تقویم شخصی
             cursor.execute("UPDATE calendar_tasks SET user_id = ? WHERE user_id = ?", (new_user_id, user_id))
+            # ✅ انتقال زیرمجموعه‌ها به مدیر جدید
+            cursor.execute("UPDATE users SET parent_id = ? WHERE parent_id = ?", (new_user_id, user_id))
             
         # سناریو ۲: حذف کامل داده‌ها (Cascade)
         if cascade:
+            # ✅ آزادسازی زیرمجموعه‌ها (حذف اکانت آن‌ها اشتباه است، فقط بالاسری را NULL می‌کنیم)
+            cursor.execute("UPDATE users SET parent_id = NULL WHERE parent_id = ?", (user_id,))
             # حذف تسک‌های تقویم
             cursor.execute("DELETE FROM calendar_tasks WHERE user_id = ?", (user_id,))
-            # حذف مشتریان (به لطف ON DELETE CASCADE در دیتابیس، تسک‌ها و تعاملات و فاکتورهای آن‌ها هم حذف می‌شوند)
+            # حذف مشتریان (و به تبع آن تسک‌ها، تعاملات و فاکتورهایشان به دلیل ON DELETE CASCADE)
             cursor.execute("DELETE FROM customers WHERE representative = ?", (username,))
         
         # در نهایت حذف خود کاربر
@@ -403,27 +407,10 @@ async def delete_user(
         # لاگ فعالیت
         ip = req.client.host if req else "Unknown"
         action_desc = f"کاربر '{t['full_name']}' حذف شد. "
-
-        # سناریو ۱: انتقال داده‌ها به کاربر دیگر
         if transfer_to:
-            cursor.execute("SELECT id FROM users WHERE username = ?", (transfer_to,))
-            new_user = cursor.fetchone()
-            if not new_user:
-                raise HTTPException(400, "کاربر مقصد برای انتقال یافت نشد")
-            
-            new_user_id = new_user['id']
-            
-            # انتقال مشتریان (تسک‌ها و تعاملات به دلیل وابستگی به مشتری، خودکار منتقل می‌شوند)
-            cursor.execute("UPDATE customers SET representative = ? WHERE representative = ?", (transfer_to, username))
-            # انتقال زیرمجموعه‌ها به مدیر جدید
-            cursor.execute("UPDATE users SET parent_id = ? WHERE parent_id = ?", (new_user_id, user_id))
-        
-        # سناریو ۲: حذف کامل داده‌ها (Cascade)
-        if cascade:
-            # آزادسازی زیرمجموعه‌ها (حذف اکانت آن‌ها اشتباه است، فقط بالاسری را حذف می‌کنیم)
-            cursor.execute("UPDATE users SET parent_id = NULL WHERE parent_id = ?", (user_id,))
-            # حذف مشتریان (و به تبع آن تسک‌ها، تعاملات و فاکتورهایشان به دلیل ON DELETE CASCADE)
-            cursor.execute("DELETE FROM customers WHERE representative = ?", (username,))
+            action_desc += f"تمامی داده‌ها و زیرمجموعه‌ها به کاربر '{transfer_to}' منتقل شد."
+        elif cascade:
+            action_desc += "تمامی داده‌های متصل حذف و زیرمجموعه‌ها آزاد شدند."
             
         log_activity(current_user['id'], current_user['full_name'], current_user['role'], "حذف کاربر", action_desc, ip)
         
@@ -529,3 +516,13 @@ async def get_supervisors(role: str, current_user: Dict = Depends(require_user_m
     conn = get_connection(); cur = conn.cursor()
     cur.execute("SELECT id, full_name, username, role FROM users WHERE role = ? AND is_active = 1 ORDER BY full_name", (target,))
     rows = [dict(r) for r in cur.fetchall()]; conn.close(); return rows
+
+@router.get('/users/all-active')
+async def get_all_active_users(current_user: Dict = Depends(get_current_user)):
+    """دریافت لیست تمام کاربران فعال (بدون فیلتر سلسله‌مراتب) مخصوص واگذاری"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, full_name, role FROM users WHERE is_active = 1 ORDER BY full_name")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows

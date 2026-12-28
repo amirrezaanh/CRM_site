@@ -458,20 +458,9 @@ function setupCustomerModal() {
 
     // ✅ بارگذاری لیست کاربران از سرور
     async function loadUsersForAssignment() {
-        const currentUser = auth.user || auth.currentUser || {};
-        
-        // اگر بازاریاب است، اصلا درخواست نده و فقط نام خودش را در لیست بگذار
-        if (currentUser.role !== 'admin' && currentUser.role !== 'manager') {
-            usersList = [{ 
-                username: currentUser.username || 'admin', 
-                full_name: currentUser.full_name || 'نماینده فعلی', 
-                role: currentUser.role 
-            }];
-            return;
-        }
-
         try {
-            const res = await fetch('/api/auth/users', { headers: auth.getHeaders() });
+            // ✅ استفاده از اندپوینت جدید که همه کاربران را برمی‌گرداند
+            const res = await fetch('/api/auth/users/all-active', { headers: auth.getHeaders() });
             if (!res.ok) throw new Error('خطا');
             usersList = await res.json();
         } catch (e) {
