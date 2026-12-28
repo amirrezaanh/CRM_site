@@ -299,7 +299,7 @@ def init_database():
         )
     ''')
     print("✅ جدول activity_logs ایجاد شد")
-    
+
     conn.commit()
     conn.close()
     

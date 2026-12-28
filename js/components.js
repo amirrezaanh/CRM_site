@@ -2341,18 +2341,33 @@ window.openPermissionsModal = async function(userId) {
         document.getElementById('permUserName').textContent = user.full_name || user.username;
 
         const userPerms = user.permissions || [];
+        const defaultPerms = [
+            'customer.create',
+            'customer.edit',
+            'customer.status',
+            'customer.task',
+            'customer.interaction',
+            'funnel.move'
+        ];
+        
         document.getElementById('permGroupsContainer').innerHTML = catalog.groups.map(group => `
             <div style="margin-bottom:18px;">
                 <div style="color:#FFFFFF;font-size:14px;font-weight:700;margin-bottom:10px;">
                     <i class="fas fa-folder-open" style="color:#6366F1;margin-left:6px;"></i>${group.title}
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    ${group.items.map(item => `
-                        <label style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(139,146,155,0.15);border-radius:10px;padding:10px 14px;cursor:pointer;">
-                            <input type="checkbox" class="perm-checkbox" value="${item.key}" ${userPerms.includes(item.key) ? 'checked' : ''} style="width:17px;height:17px;accent-color:#6366F1;cursor:pointer;">
-                            <span style="color:#A0A5D0;font-size:13px;">${item.label}</span>
-                        </label>
-                    `).join('')}
+                    ${group.items.map(item => {
+                        // ✅ اگر دسترسی پیش‌فرض است، تیک‌خورده باشد اما قابل تغییر
+                        const isDefault = defaultPerms.includes(item.key);
+                        const isChecked = isDefault || userPerms.includes(item.key);
+                        
+                        return `
+                            <label style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(139,146,155,0.15);border-radius:10px;padding:10px 14px;cursor:pointer;${isDefault ? 'background:rgba(76,175,80,0.05);border-color:rgba(76,175,80,0.2);' : ''}">
+                                <input type="checkbox" class="perm-checkbox" value="${item.key}" ${isChecked ? 'checked' : ''} style="width:17px;height:17px;accent-color:#6366F1;cursor:pointer;">
+                                <span style="color:#A0A5D0;font-size:13px;">${item.label}${isDefault ? ' <span style="color:#4CAF50;font-size:10px;">(پیش‌فرض)</span>' : ''}</span>
+                            </label>
+                        `;
+                    }).join('')}
                 </div>
             </div>
         `).join('');

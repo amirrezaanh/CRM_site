@@ -4,6 +4,18 @@ from typing import Dict, List
 import json
 from .dependencies import get_current_user
 
+# ============================================
+# دسترسی‌های پیش‌فرض (برای همه کاربران فعال است)
+# ============================================
+DEFAULT_PERMISSIONS = [
+    'customer.create',      # افزودن مشتری
+    'customer.edit',        # ویرایش مشتری
+    'customer.status',      # تغییر وضعیت مشتری
+    'customer.task',        # ایجاد تسک برای مشتری
+    'customer.interaction', # ثبت تعامل برای مشتری
+    'funnel.move'           # تغییر مرحله قیف
+]
+
 PERMISSION_GROUPS = [
     {'title': 'مشتریان', 'items': [
         {'key': 'customer.create',      'label': 'ایجاد مشتری'},
@@ -41,15 +53,28 @@ def parse_permissions(raw) -> List[str]:
     except Exception:
         return []
 
-def has_permission(user: Dict, key: str) -> bool:
-    return user.get('role') == 'admin' or key in (user.get('permissions') or [])
+def has_permission(user: dict, permission: str) -> bool:
+    """بررسی آیا کاربر دسترسی مورد نظر را دارد"""
+    if user['role'] == 'admin':
+        return True
+    # ✅ فقط دسترسی‌های ذخیره‌شده در دیتابیس بررسی می‌شوند
+    perms = parse_permissions(user.get('permissions'))
+    return permission in perms
 
-def require_permission(key: str):
-    async def checker(current_user: Dict = Depends(get_current_user)):
-        if not has_permission(current_user, key):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "شما دسترسی لازم برای این عملیات را ندارید")
+def require_permission(permission: str):
+    """دکوراتور بررسی دسترسی"""
+    async def permission_checker(current_user: Dict = Depends(get_current_user)):
+        if current_user['role'] == 'admin':
+            return current_user
+        # ✅ فقط دسترسی‌های ذخیره‌شده در دیتابیس بررسی می‌شوند
+        perms = parse_permissions(current_user.get('permissions'))
+        if permission not in perms:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"شما دسترسی '{permission}' را ندارید"
+            )
         return current_user
-    return checker
+    return permission_checker
 
 def require_any_permission(*keys: str):
     async def checker(current_user: Dict = Depends(get_current_user)):

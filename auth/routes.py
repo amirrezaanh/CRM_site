@@ -23,6 +23,7 @@ from .utils import (
 from .hierarchy import get_subtree_ids, validate_parent, can_manage_user
 from database import get_connection, log_activity, get_changes
 from fastapi import Request
+from .permissions import DEFAULT_PERMISSIONS
 
 router = APIRouter(prefix='/api/auth', tags=['authentication'])
 
@@ -227,9 +228,14 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
     t_date = (user_data.target_date or '').replace('-', '/') or None
     t_start = today_j if (user_data.sales_target or 0) > 0 else None
     
-    cursor.execute("""INSERT INTO users (username,password,full_name,role,is_active,parent_id,sales_target,target_date,target_start,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id, user_data.sales_target or 0, t_date, t_start, now, now))
+     # ✅ اختصاص دسترسی‌های پیش‌فرض به کاربر جدید
+    default_perms = DEFAULT_PERMISSIONS if user_data.role != 'admin' else []
+    
+    cursor.execute("""INSERT INTO users 
+        (username,password,full_name,role,is_active,parent_id,sales_target,target_date,target_start,permissions,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id, 
+         user_data.sales_target or 0, t_date, t_start, json.dumps(default_perms), now, now))
     uid = cursor.lastrowid; conn.commit()
     
     ip = req.client.host if req else "Unknown"
