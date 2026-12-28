@@ -187,6 +187,16 @@ async def get_users(current_user: Dict = Depends(require_any_permission('user.ma
         d = dict(u); d['permissions'] = parse_permissions(d.get('permissions')); out.append(UserResponse(**d))
     return out
 
+@router.get('/users/all-active')
+async def get_all_active_users(current_user: Dict = Depends(get_current_user)):
+    """دریافت لیست تمام کاربران فعال (بدون فیلتر سلسله‌مراتب) مخصوص واگذاری"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, full_name, role FROM users WHERE is_active = 1 ORDER BY full_name")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
 @router.get('/users/{user_id}', response_model=UserResponse)
 async def get_user(user_id: int, current_user: Dict = Depends(require_any_permission('user.manage', 'user.permissions'))):
     if current_user['role'] != 'admin' and user_id not in get_subtree_ids(current_user['id']):
@@ -516,13 +526,3 @@ async def get_supervisors(role: str, current_user: Dict = Depends(require_user_m
     conn = get_connection(); cur = conn.cursor()
     cur.execute("SELECT id, full_name, username, role FROM users WHERE role = ? AND is_active = 1 ORDER BY full_name", (target,))
     rows = [dict(r) for r in cur.fetchall()]; conn.close(); return rows
-
-@router.get('/users/all-active')
-async def get_all_active_users(current_user: Dict = Depends(get_current_user)):
-    """دریافت لیست تمام کاربران فعال (بدون فیلتر سلسله‌مراتب) مخصوص واگذاری"""
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, username, full_name, role FROM users WHERE is_active = 1 ORDER BY full_name")
-    rows = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return rows

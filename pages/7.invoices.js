@@ -98,7 +98,7 @@ function renderInvoicesTable() {
                     <td style="font-weight:600;color:#FFFFFF;">${toPersianDigits(inv.invoice_number)}</td>
                     <td>${customerName}</td>
                     <td>${inv.date || '-'}</td>
-                    <td style="font-size: 13px; color: #A0A5D0;">${row.created_by || '-'}</td>
+                    <td style="font-size: 13px; color: #A0A5D0;">${inv.created_by || '-'}</td>
                     <td style="color:#4CAF50;font-weight:600;">${toPersianDigits(formatNumber(inv.total_price))} تومان</td>
                     <td>${getStatusBadge(status)}</td>
                     <td>
