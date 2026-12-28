@@ -693,12 +693,21 @@ async def update_invoice(invoice_id: int, invoice: InvoiceCreate, current_user: 
         cursor.execute("DELETE FROM invoice_items WHERE invoice_id = ?", (invoice_id,))
 
         cursor.execute('''
-            UPDATE invoices SET customer_id = ?, invoice_number = ?, date = ?, due_date = ?, visitor = ?, shipping_province = ?, shipping_city = ?, shipping_phone = ?, shipping_address = ?, type = ?, payment_type = ?, total_items = ?, total_discount = ?, total_price = ?, payment_methods = ? WHERE id = ?
-        ''', (invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor, invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address, invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price, payment_methods_json, invoice_id))
+            UPDATE invoices SET
+                customer_id = ?, invoice_number = ?, date = ?, due_date = ?, visitor = ?,
+                shipping_province = ?, shipping_city = ?, shipping_phone = ?, shipping_address = ?,
+                type = ?, payment_type = ?, total_items = ?, total_discount = ?, total_price = ?, payment_methods = ?, created_by = ?
+            WHERE id = ?
+        ''', (
+            invoice.customer_id, str(invoice.invoice_number), invoice.date, invoice.due_date, invoice.visitor,
+            invoice.shipping_province, invoice.shipping_city, invoice.shipping_phone, invoice.shipping_address,
+            invoice.type, "چند روش", invoice.total_items, invoice.total_discount, invoice.total_price,
+            payment_methods_json, current_user.get('full_name') or current_user.get('username'), invoice_id # ✅ نام کاربر فعلی
+        ))
 
         for item in invoice.items:
-            cursor.execute('INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
-                          (invoice_id, item.name, item.qty, item.price, item.discount, item.total, item.discount_amount, item.final_price, current_user.get('full_name') or current_user.get('username')))
+            cursor.execute('INSERT INTO invoice_items (invoice_id, name, qty, price, discount, total, discount_amount, final_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+                          (invoice_id, item.name, item.qty, item.price, item.discount, item.total, item.discount_amount, item.final_price))
 
         ip = request.client.host if request else "Unknown"
         log_activity(current_user['id'], current_user['full_name'], current_user['role'], 
