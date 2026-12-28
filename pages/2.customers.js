@@ -458,6 +458,18 @@ function setupCustomerModal() {
 
     // ✅ بارگذاری لیست کاربران از سرور
     async function loadUsersForAssignment() {
+        const currentUser = auth.user || auth.currentUser || {};
+        
+        // اگر بازاریاب است، اصلا درخواست نده و فقط نام خودش را در لیست بگذار
+        if (currentUser.role !== 'admin' && currentUser.role !== 'manager') {
+            usersList = [{ 
+                username: currentUser.username || 'admin', 
+                full_name: currentUser.full_name || 'نماینده فعلی', 
+                role: currentUser.role 
+            }];
+            return;
+        }
+
         try {
             const res = await fetch('/api/auth/users', { headers: auth.getHeaders() });
             if (!res.ok) throw new Error('خطا');
@@ -576,7 +588,7 @@ function setupCustomerModal() {
             if (isAdminOrManager) {
                 repLabel.style.display = 'flex';
                 repSelect.style.display = 'block';
-                repSelect.disabled = false;
+                repSelect.removeAttribute('required'); // اطمینان از فعال بودن
                 
                 if (title === 'افزودن مشتری جدید') {
                     repLabel.querySelector('span').textContent = 'واگذاری اولیه مشتری';
@@ -584,9 +596,17 @@ function setupCustomerModal() {
                     repLabel.querySelector('span').textContent = 'واگذاری مشتری';
                 }
             } else {
-                // مخفی کردن کامل برای بازاریاب‌ها
+                // ✅ مخفی کردن کامل برای بازاریاب‌ها و حذف required برای جلوگیری از خطای مرورگر
                 repLabel.style.display = 'none';
                 repSelect.style.display = 'none';
+                repSelect.removeAttribute('required'); 
+                
+                // تنظیم مقدار پیش‌فرض تا در بک‌اند به درستی ارسال شود
+                if (data) {
+                    repSelect.value = data.representative || currentUser.username;
+                } else {
+                    repSelect.value = currentUser.username || 'admin';
+                }
             }
         }
 
@@ -598,7 +618,6 @@ function setupCustomerModal() {
         if (data) {
             fillForm(data);
         } else {
-            // در حالت افزودن، کاربر فعلی لاگین‌شده را پیش‌فرض قرار بده
             if (isAdminOrManager && repSelect) {
                 repSelect.value = currentUser.username || 'admin';
             }

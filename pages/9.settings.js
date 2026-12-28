@@ -3,14 +3,41 @@
 
 import { toast, Modal } from '../js/components.js';
 import { auth } from '../js/auth.js';
+import { setupSettingsTabs, setupUserModal, setupChangePassword, loadUsersTable, setupPermissionsModal } from '../js/components.js';
 
 // ============================================
 // ✅ تابع اصلی بارگذاری صفحه تنظیمات
 // ============================================
 export async function loadSettings(container) {
-    // اگر کدهای قبلی دیگری در این فایل دارید، اینجا حفظ کنید
-    // و فقط این خط را اضافه کنید:
-    setupActivityLogsModal();
+    const response = await fetch('/pages/9.settings.html');
+    if (!response.ok) throw new Error('صفحه تنظیمات پیدا نشد');
+    container.innerHTML = await response.text();
+
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    setupSettingsTabs();
+    setupUserModal();
+    setupChangePassword();
+    setupPermissionsModal();
+    setupActivityLogsModal(); // ✅ فراخوانی مودال لاگ
+
+    const canManageUsers = auth.isAdmin || auth.hasPermission('user.manage');
+    const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');
+
+    if (canManageUsers || canSetPerms) {
+        await loadUsersTable();
+        if (!canManageUsers) {
+            const addBtn = document.getElementById('openAddUserModal');
+            if (addBtn) addBtn.style.display = 'none';
+        }
+    } else {
+        const usersTab = document.querySelector('.settings-tab[data-tab="users"]');
+        if (usersTab) usersTab.style.display = 'none';
+        const usersPanel = document.querySelector('.settings-panel[data-panel="users"]');
+        if (usersPanel) usersPanel.remove();
+        const profileTab = document.querySelector('.settings-tab[data-tab="profile"]');
+        if (profileTab) profileTab.click();
+    }
 }
 
 // ============================================
@@ -23,16 +50,12 @@ let logsObserver = null;
 
 function setupActivityLogsModal() {
     const modal = document.getElementById('activityLogsModal');
-    if (!modal) {
-        console.warn('⚠️ مودال activityLogsModal در HTML یافت نشد');
-        return;
-    }
+    if (!modal) return;
 
     if (window.__logsModalManager) window.__logsModalManager.destroy();
     const modalManager = new Modal('activityLogsModal');
     window.__logsModalManager = modalManager;
 
-    // دکمه باز کردن
     const openBtn = document.getElementById('openActivityLogsBtn');
     if (openBtn) {
         const newOpenBtn = openBtn.cloneNode(true);
@@ -51,7 +74,6 @@ function setupActivityLogsModal() {
         });
     }
 
-    // دکمه بستن
     const closeBtn = modal.querySelector('#closeActivityLogsModal');
     if (closeBtn) {
         const newCloseBtn = closeBtn.cloneNode(true);
@@ -59,7 +81,6 @@ function setupActivityLogsModal() {
         newCloseBtn.addEventListener('click', () => modalManager.close());
     }
 
-    // تنظیم Intersection Observer برای اسکرول بی‌نهایت
     const sentinel = document.getElementById('logsScrollSentinel');
     if (sentinel) {
         logsObserver = new IntersectionObserver((entries) => {

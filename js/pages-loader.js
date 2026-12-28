@@ -8,6 +8,7 @@ import { loadCalendar } from '../pages/5.calendar.js';
 import { loadFunnelPage } from '../pages/3.sales-funnel.js';
 import { loadInvoiceNew } from '../pages/6.invoice-new.js';
 import { loadInvoices } from '../pages/7.invoices.js';
+import { loadSettings } from '../pages/9.settings.js';
 import { loadTodayFollowups } from '../pages/4.today-followups.js';
 
 import { auth } from './auth.js';
@@ -62,37 +63,6 @@ async function loadFunnel(container) {
 
 async function loadSms(container) {
     renderUnderConstruction(container, 'پیامک‌ها', 'fa-sms');
-}
-
-async function loadSettings(container) {
-    var response = await fetch('/pages/9.settings.html');
-    if (!response.ok) throw new Error('صفحه تنظیمات پیدا نشد');
-    container.innerHTML = await response.text();
-
-    await new Promise(function(resolve) { setTimeout(resolve, 50); });
-
-    setupSettingsTabs();
-    setupUserModal();
-    setupChangePassword();
-    setupPermissionsModal();   // ✅ جدید
-
-    const canManageUsers = auth.isAdmin || auth.hasPermission('user.manage');
-    const canSetPerms = auth.isAdmin || auth.hasPermission('user.permissions');
-
-    if (canManageUsers || canSetPerms) {
-        await loadUsersTable();
-        if (!canManageUsers) {
-            var addBtn = document.getElementById('openAddUserModal');
-            if (addBtn) addBtn.style.display = 'none';
-        }
-    } else {
-        var usersTab = document.querySelector('.settings-tab[data-tab="users"]');
-        if (usersTab) usersTab.style.display = 'none';
-        var usersPanel = document.querySelector('.settings-panel[data-panel="users"]');
-        if (usersPanel) usersPanel.remove();
-        var profileTab = document.querySelector('.settings-tab[data-tab="profile"]');
-        if (profileTab) profileTab.click();
-    }
 }
 
 // ============================================
