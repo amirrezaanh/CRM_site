@@ -308,9 +308,9 @@ def init_database():
     print("✅ دیتابیس با ساختار کامل آماده شد")
 
 
-def get_all_customers():
+def get_all_customers(db_path: str = None):
     """دریافت لیست همه مشتریان"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM customers ORDER BY id DESC")
     results = cursor.fetchall()
@@ -318,8 +318,8 @@ def get_all_customers():
     return [dict(row) for row in results]
 
 
-def get_customer_by_id(customer_id, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_customer_by_id(customer_id, scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     cursor.execute("SELECT * FROM customers WHERE id = ?", (customer_id,))
     result = cursor.fetchone(); conn.close()
     if not result: return None
@@ -329,9 +329,9 @@ def get_customer_by_id(customer_id, scope=None):
     return row
 
 
-def add_customer(data):
+def add_customer(data, db_path: str = None):
     """افزودن مشتری جدید"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     
     # ✅ یکسان‌سازی فرمت تاریخ (تبدیل / به -)
@@ -371,9 +371,9 @@ def add_customer(data):
     return customer_id
 
 
-def update_customer(customer_id, data):
+def update_customer(customer_id, data, db_path: str = None):
     """ویرایش مشتری"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
 
     if 'date' in data and data['date']:
@@ -400,18 +400,18 @@ def update_customer(customer_id, data):
     conn.close()
 
 
-def delete_customer(customer_id):
+def delete_customer(customer_id, db_path: str = None):
     """حذف مشتری"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM customers WHERE id = ?", (customer_id,))
     conn.commit()
     conn.close()
 
 
-def get_customers_count():
+def get_customers_count(db_path: str = None):
     """تعداد کل مشتریان"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT COUNT(*) as count FROM customers")
     result = cursor.fetchone()
@@ -419,8 +419,8 @@ def get_customers_count():
     return result['count'] if result else 0
 
 
-def search_customers(name=None, phone=None, product=None, date_from=None, date_to=None, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def search_customers(name=None, phone=None, product=None, date_from=None, date_to=None, scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     query = "SELECT * FROM customers WHERE 1=1"; params = []
     if scope is not None:
         ph, vals = _in(scope['usernames']); query += f" AND representative IN ({ph})"; params.extend(vals)
@@ -448,8 +448,8 @@ def search_customers(name=None, phone=None, product=None, date_from=None, date_t
 # ============================================
 
 # database.py - اصلاح get_calendar_tasks
-def get_calendar_tasks(user_id, year, month):
-    conn = get_connection()
+def get_calendar_tasks(user_id, year, month, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     try:
         # تاریخ شروع و پایان به صورت میلادی
@@ -483,8 +483,8 @@ def get_calendar_tasks(user_id, year, month):
         conn.close()
         return []
 
-def get_calendar_tasks_today(user_id):
-    conn = get_connection()
+def get_calendar_tasks_today(user_id, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     today = jdatetime.date.today().togregorian().strftime('%Y-%m-%d')
     cursor.execute('''
@@ -505,8 +505,8 @@ def get_calendar_tasks_today(user_id):
         tasks.append(task)
     return tasks
 
-def get_calendar_task(user_id, task_id):
-    conn = get_connection()
+def get_calendar_task(user_id, task_id, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute('''
         SELECT id, task_title, task_content, task_date, priority, is_done
@@ -524,8 +524,8 @@ def get_calendar_task(user_id, task_id):
         return task
     return None
 
-def save_calendar_task(user_id, data):
-    conn = get_connection()
+def save_calendar_task(user_id, data, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     task_id = data.get('id', 0)
     title = data.get('title', '')
@@ -559,16 +559,16 @@ def save_calendar_task(user_id, data):
     conn.close()
     return task_id
 
-def delete_calendar_task(user_id, task_id):
-    conn = get_connection()
+def delete_calendar_task(user_id, task_id, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute('DELETE FROM calendar_tasks WHERE id = ? AND user_id = ?', (task_id, user_id))
     conn.commit()
     conn.close()
     return cursor.rowcount > 0
 
-def toggle_calendar_task(user_id, task_id, is_done):
-    conn = get_connection()
+def toggle_calendar_task(user_id, task_id, is_done, db_path: str = None):
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute('''
         UPDATE calendar_tasks
@@ -580,9 +580,9 @@ def toggle_calendar_task(user_id, task_id, is_done):
     return cursor.rowcount > 0
 
 
-def update_customer_status(customer_id, new_status):
+def update_customer_status(customer_id, new_status, db_path: str = None):
     """به‌روزرسانی وضعیت مشتری"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     
     cursor.execute('''
@@ -594,8 +594,8 @@ def update_customer_status(customer_id, new_status):
     conn.commit()
     conn.close()
 
-def get_customers_by_status(status=None, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_customers_by_status(status=None, scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     query = "SELECT * FROM customers WHERE 1=1"; params = []
     if scope is not None:
         ph, vals = _in(scope['usernames']); query += f" AND representative IN ({ph})"; params.extend(vals)
@@ -605,8 +605,8 @@ def get_customers_by_status(status=None, scope=None):
     cursor.execute(query, params); results = cursor.fetchall(); conn.close()
     return [dict(r) for r in results]
 
-def get_funnel_stats(scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_funnel_stats(scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     stages = ['جدید','تماس اولیه','نیازسنجی شده','پیگیری','پیش فاکتور ارسال شده','در انتظار پرداخت','فروش موفق','باخت']
     extra, extra_p = "", []
     if scope is not None:
@@ -622,8 +622,8 @@ def get_funnel_stats(scope=None):
 # جدول فاکتورها
 # ============================================
 
-def get_tasks_by_customer(customer_id, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_tasks_by_customer(customer_id, scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name
         FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE t.customer_id = ?'''
     params = [customer_id]
@@ -633,8 +633,8 @@ def get_tasks_by_customer(customer_id, scope=None):
     cursor.execute(query, params); results = cursor.fetchall(); conn.close()
     return [dict(r) for r in results]
 
-def get_all_tasks(status=None, date_from=None, date_to=None, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_all_tasks(status=None, date_from=None, date_to=None, scope=None, db_path: str = None):
+    conn = get_connection(conn = get_connection(db_path)); cursor = conn.cursor()
     query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name, c.phone as customer_phone
         FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE 1=1'''
     params = []
@@ -650,8 +650,8 @@ def get_all_tasks(status=None, date_from=None, date_to=None, scope=None):
     cursor.execute(query, params); results = cursor.fetchall(); conn.close()
     return [dict(r) for r in results]
 
-def get_today_tasks(scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_today_tasks(scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     today_num = str(jdatetime.date.today()).replace('-', '').replace('/', '')
     query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name, c.phone as customer_phone
         FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id
@@ -668,8 +668,8 @@ def get_today_tasks(scope=None):
 def get_pending_tasks(scope=None):
     return get_all_tasks(status='pending', scope=scope)
 
-def get_task_by_id(task_id, scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_task_by_id(task_id, scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     cursor.execute('''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name,
         c.phone as customer_phone, c.city as customer_city, c.status as customer_status
         FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE t.id = ?''', (task_id,))
@@ -680,9 +680,9 @@ def get_task_by_id(task_id, scope=None):
         return None
     return row
 
-def create_task(data):
+def create_task(data, db_path: str = None):
     """ایجاد تسک جدید"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     
     # ✅ یکسان‌سازی فرمت تاریخ به YYYY/MM/DD
@@ -716,9 +716,9 @@ def create_task(data):
     conn.close()
     return task_id
 
-def update_task(task_id, data):
+def update_task(task_id, data, db_path: str = None):
     """ویرایش تسک"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     
     # ✅ تبدیل تاریخ به فرمت یکسان (YYYY/MM/DD)
@@ -754,9 +754,9 @@ def update_task(task_id, data):
     conn.commit()
     conn.close()
 
-def complete_task(task_id):
+def complete_task(task_id, db_path: str = None):
     """انجام‌شدن تسک"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     
     cursor.execute('''
@@ -770,16 +770,16 @@ def complete_task(task_id):
     conn.commit()
     conn.close()
 
-def delete_task(task_id):
+def delete_task(task_id, db_path: str = None):
     """حذف تسک"""
-    conn = get_connection()
+    conn = get_connection(db_path)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
     conn.commit()
     conn.close()
 
-def get_tasks_stats(scope=None):
-    conn = get_connection(); cursor = conn.cursor()
+def get_tasks_stats(scope=None, db_path: str = None):
+    conn = get_connection(db_path); cursor = conn.cursor()
     today_num = str(jdatetime.date.today()).replace('-', '')
     extra, extra_p = "", []
     if scope is not None:
@@ -793,10 +793,10 @@ def get_tasks_stats(scope=None):
     conn.close()
     return {'pending': pending, 'today_pending': today_pending, 'today_completed': today_completed, 'overdue': overdue}
 
-def log_activity(user_id, user_name, user_role, action_type, description, ip_address="Unknown"):
+def log_activity(user_id, user_name, user_role, action_type, description, ip_address="Unknown", db_path: str = None):
     """ثبت یک رکورد در جدول لاگ فعالیت‌ها"""
     try:
-        conn = get_connection()
+        conn = get_connection(db_path)
         cursor = conn.cursor()
         cursor.execute('''
             INSERT INTO activity_logs (user_id, user_name, user_role, action_type, description, ip_address)
