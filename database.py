@@ -6,8 +6,10 @@ import hashlib
 
 DB_NAME = "crm.db"
 
-def get_connection():
-    conn = sqlite3.connect(DB_NAME)
+def get_connection(db_path: str = None):
+    """اگر db_path داده شد، به دیتابیس مشتری وصل شو، در غیر این صورت دیتابیس پیش‌فرض"""
+    target_db = db_path or DB_NAME
+    conn = sqlite3.connect(target_db)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -823,3 +825,16 @@ def get_changes(old_dict, new_dict, ignore_keys=None, labels=None):
             changes.append(f"{label}: '{old_val}' به '{new_val}'")
             
     return " | ".join(changes) if changes else "بدون تغییر مشخص"        
+
+def init_tenant_schema(cursor):
+    """ساخت تمام جداول مورد نیاز CRM در یک دیتابیس جدید"""
+    cursor.execute('''CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, phone TEXT NOT NULL, national_code TEXT, province TEXT, city TEXT, category TEXT, product TEXT, business TEXT, price INTEGER DEFAULT 0, postal_code TEXT, birth_date TEXT, address TEXT, status TEXT DEFAULT 'جدید', representative TEXT, date TEXT)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS interactions (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER, type TEXT, date TEXT, description TEXT, result TEXT, FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS opportunities (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER, title TEXT, value INTEGER, stage TEXT, close_date TEXT, FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, full_name TEXT, role TEXT DEFAULT 'marketer', is_active INTEGER DEFAULT 1, last_login TEXT, created_at TEXT, updated_at TEXT, permissions TEXT DEFAULT '[]', parent_id INTEGER, sales_target INTEGER DEFAULT 0, target_date TEXT, target_start TEXT)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, invoice_number TEXT UNIQUE NOT NULL, date TEXT NOT NULL, due_date TEXT, visitor TEXT, shipping_province TEXT, shipping_city TEXT, shipping_phone TEXT, shipping_address TEXT, type TEXT DEFAULT 'فروش', payment_type TEXT DEFAULT 'نقد', total_items INTEGER DEFAULT 0, total_discount INTEGER DEFAULT 0, total_price INTEGER DEFAULT 0, payment_methods TEXT, paid_amount INTEGER DEFAULT 0, is_returned INTEGER DEFAULT 0, return_reason TEXT, return_note TEXT, return_date TEXT, is_cancelled INTEGER DEFAULT 0, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS invoice_items (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL, name TEXT NOT NULL, qty INTEGER NOT NULL, price INTEGER NOT NULL, discount INTEGER DEFAULT 0, total INTEGER NOT NULL, discount_amount INTEGER DEFAULT 0, final_price INTEGER NOT NULL, FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL, priority INTEGER DEFAULT 3, due_date TEXT NOT NULL, reminder TEXT, note TEXT, status TEXT DEFAULT 'pending', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, completed_at TEXT, FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS calendar_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, task_title TEXT NOT NULL, task_content TEXT, task_date TEXT NOT NULL, priority INTEGER DEFAULT 3, is_done INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token TEXT NOT NULL, expires_at TEXT NOT NULL, user_agent TEXT, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS activity_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, user_name TEXT, user_role TEXT, action_type TEXT, description TEXT, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)''')

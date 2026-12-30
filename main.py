@@ -142,7 +142,8 @@ async def health_check():
 @app.get("/api/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     scope = build_scope(current_user)
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     today = str(jdatetime.date.today())
     cw, cp, iw, ip = "", [], "", []
     if scope is not None:
@@ -165,7 +166,8 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
 @app.get("/api/customers")
 async def get_customers(page: int = 1, limit: int = 50, current_user: dict = Depends(get_current_user)):
     scope = build_scope(current_user); offset = (page - 1) * limit
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     where, params = "", []
     if scope is not None:
         ph, vals = sql_in(scope['usernames']); where = f" WHERE representative IN ({ph})"; params = vals
@@ -423,9 +425,10 @@ class InvoiceCreate(BaseModel):
 
 # ✅ 1. مسیرهای خاص (بدون پارامتر متغیر) - اول
 @app.get("/api/invoices/last-number")
-async def get_last_invoice_number():
+async def get_last_invoice_number(current_user: dict = Depends(get_current_user)):
     """دریافت آخرین شماره فاکتور ثبت شده"""
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     
     try:
@@ -443,9 +446,10 @@ async def get_last_invoice_number():
 
 
 @app.get("/api/invoices/delete-all")
-async def delete_all_invoices():
+async def delete_all_invoices(current_user: dict = Depends(get_current_user)):
     """حذف تمام فاکتورها و آیتم‌های آنها"""
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     
     try:
@@ -469,7 +473,8 @@ async def delete_all_invoices():
 async def get_invoices(page: int = 1, limit: int = 50, current_user: dict = Depends(get_current_user)):  # ✅
     scope = build_scope(current_user)  # ✅
     offset = (page - 1) * limit
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
 
     where, params = "", []  # ✅
@@ -498,7 +503,8 @@ async def get_invoices(page: int = 1, limit: int = 50, current_user: dict = Depe
 
 @app.post("/api/invoices")
 async def create_invoice(invoice: InvoiceCreate, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT id FROM customers WHERE id = ?", (invoice.customer_id,))
@@ -541,7 +547,8 @@ async def create_invoice(invoice: InvoiceCreate, current_user: dict = Depends(ge
 # ✅ 2. سپس مسیرهای با پارامتر متغیر
 @app.get("/api/invoices/{invoice_id}")
 async def get_invoice(invoice_id: int, current_user: dict = Depends(get_current_user)):  # ✅
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute('''
         SELECT i.*, c.first_name, c.last_name,
@@ -566,7 +573,8 @@ async def get_invoice(invoice_id: int, current_user: dict = Depends(get_current_
 
 @app.delete("/api/invoices/{invoice_id}")
 async def delete_invoice(invoice_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT id, invoice_number, customer_id FROM invoices WHERE id = ?", (invoice_id,))
@@ -595,7 +603,8 @@ async def delete_invoice(invoice_id: int, current_user: dict = Depends(get_curre
 
 @app.post("/api/invoices/{invoice_id}/payment")
 async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         amount = payment.get('amount', 0)
@@ -640,7 +649,8 @@ async def add_payment(invoice_id: int, payment: dict, current_user: dict = Depen
 
 @app.post("/api/invoices/{invoice_id}/return")
 async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         reason = data.get('reason', '')
@@ -676,7 +686,8 @@ async def return_invoice(invoice_id: int, data: dict, current_user: dict = Depen
 # ============================================
 @app.put("/api/invoices/{invoice_id}")
 async def update_invoice(invoice_id: int, invoice: InvoiceCreate, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT id, customer_id, invoice_number, total_price FROM invoices WHERE id = ?", (invoice_id,))
@@ -884,7 +895,8 @@ class InteractionCreate(BaseModel):
 
 @app.post("/api/interactions")
 async def create_interaction(interaction: InteractionCreate, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT first_name, last_name FROM customers WHERE id = ?", (interaction.customer_id,))
@@ -919,7 +931,8 @@ async def create_interaction(interaction: InteractionCreate, current_user: dict 
 @app.get("/api/interactions/customer/{customer_id}")
 async def get_customer_interactions(customer_id: int, current_user: dict = Depends(get_current_user)):  # ✅
     check_customer_id(build_scope(current_user), customer_id)  # ✅
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute('SELECT * FROM interactions WHERE customer_id = ? ORDER BY id DESC', (customer_id,))
     results = cursor.fetchall()
@@ -929,7 +942,8 @@ async def get_customer_interactions(customer_id: int, current_user: dict = Depen
 
 @app.delete("/api/interactions/{interaction_id}")
 async def delete_interaction(interaction_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT id, customer_id FROM interactions WHERE id = ?", (interaction_id,))
@@ -957,7 +971,8 @@ async def delete_interaction(interaction_id: int, current_user: dict = Depends(g
 
 @app.delete("/api/interactions/customer/{customer_id}/clear")
 async def clear_customer_interactions(customer_id: int, current_user: dict = Depends(get_current_user), request: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     try:
         cursor.execute("SELECT first_name, last_name FROM customers WHERE id = ?", (customer_id,))
@@ -1003,7 +1018,8 @@ async def manager_test(current_user: dict = Depends(require_manager_or_admin)):
 
 @app.get("/api/dashboard/target")
 async def get_dashboard_target(current_user: dict = Depends(get_current_user)):
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     cursor.execute("SELECT full_name, sales_target, target_date, target_start FROM users WHERE id = ?",
                    (current_user['id'],))
     u = dict(cursor.fetchone())
@@ -1064,7 +1080,8 @@ async def get_dashboard_target(current_user: dict = Depends(get_current_user)):
 @app.get("/api/dashboard/targets/achieved")
 async def get_achieved_targets(current_user: dict = Depends(require_admin)):
     try:
-        conn = get_connection()
+        conn = tenant_db_path = current_user.get('tenant_db_path')
+        conn = get_connection(db_path=tenant_db_path)
         cursor = conn.cursor()
         
         cursor.execute("""
@@ -1148,7 +1165,8 @@ async def get_activity_logs(
 ):
     try:
         scope = build_scope(current_user)
-        conn = get_connection()
+        conn = tenant_db_path = current_user.get('tenant_db_path')
+        conn = get_connection(db_path=tenant_db_path)
         cursor = conn.cursor()
         
         # ساخت شرط WHERE برای فیلتر سلسله‌مراتبی
@@ -1207,4 +1225,37 @@ def get_changes(old_dict, new_dict, ignore_keys=None, labels=None):
         if old_str != new_str:
             label = labels.get(key, key)
             changes.append(f"{label}: '{old_val}' به '{new_val}'")
-    return " | ".join(changes) if changes else "بدون تغییر مشخص"    
+    return " | ".join(changes) if changes else "بدون تغییر مشخص"
+
+from tenant_manager import tenant_manager
+from auth.dependencies import get_current_user, require_admin # require_admin را طوری تنظیم کنید که role=='superadmin' یا 'admin' را بپذیرد
+
+@app.get("/api/superadmin/tenants")
+async def get_all_tenants(current_user: dict = Depends(get_current_user)):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+    return tenant_manager.get_all_tenants()
+
+class TenantCreateRequest(BaseModel):
+    name: str
+    slug: str
+    admin_username: str
+    admin_password: str
+    admin_full_name: str
+
+@app.post("/api/superadmin/tenants")
+async def create_new_tenant(data: TenantCreateRequest, current_user: dict = Depends(get_current_user)):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+    
+    result = tenant_manager.create_tenant(
+        name=data.name,
+        slug=data.slug,
+        admin_username=data.admin_username,
+        admin_password=data.admin_password,
+        admin_full_name=data.admin_full_name
+    )
+    
+    if not result['success']:
+        raise HTTPException(status_code=400, detail=result['message'])
+    return result

@@ -32,34 +32,60 @@ router = APIRouter(prefix='/api/auth', tags=['authentication'])
 # ============================================
 
 @router.post('/login', response_model=LoginResponse)
-async def login(request: LoginRequest, req: Request = None):
-    conn = get_connection()
+async def login(request: LoginRequest):
+    from tenant_manager import tenant_manager
+    from database import get_connection
+
+    # ۱. بررسی لاگین سوپر ادمین
+    super_admin = tenant_manager.authenticate_superadmin(request.username, request.password)
+    if super_admin:
+        access_token = create_access_token(super_admin)
+        refresh_token = create_refresh_token(super_admin)
+        return LoginResponse(
+            access_token=access_token, refresh_token=refresh_token,
+            user=UserResponse(**super_admin)
+        )
+
+    # ۲. بررسی لاگین کاربران عادی (نیاز به tenant_slug دارند)
+    if not request.tenant_slug:
+        raise HTTPException(status_code=400, detail="نامک مجموعه (tenant_slug) الزامی است")
+
+    tenant = tenant_manager.get_tenant_by_slug(request.tenant_slug)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="مجموعه یافت نشد یا غیرفعال است")
+
+    # اتصال به دیتابیس اختصاصی همین مجموعه
+    conn = get_connection(db_path=tenant['db_path'])
     cursor = conn.cursor()
-    cursor.execute("SELECT id, username, password, full_name, role, parent_id, sales_target, target_date, target_start, is_active, last_login, created_at, updated_at FROM users WHERE username = ?", (request.username,))
+    cursor.execute("SELECT id, username, password, full_name, role, is_active, permissions, parent_id, last_login, created_at, updated_at FROM users WHERE username = ?", (request.username,))
     user = cursor.fetchone()
-    
-    if not user:
-        conn.close()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="نام کاربری یا رمز عبور اشتباه است")
-    
+    conn.close()
+
+    if not user or not user['is_active']:
+        raise HTTPException(status_code=401, detail="نام کاربری یا رمز عبور اشتباه است / حساب غیرفعال است")
+
     user = dict(user)
-    if not user['is_active']:
-        conn.close()
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="حساب کاربری غیرفعال است.")
-    
     if not verify_password(request.password, user['password']):
-        conn.close()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="نام کاربری یا رمز عبور اشتباه است")
-    
+        raise HTTPException(status_code=401, detail="نام کاربری یا رمز عبور اشتباه است")
+
+    # به‌روزرسانی آخرین ورود
+    conn = get_connection(db_path=tenant['db_path'])
+    cursor = conn.cursor()
     now = get_current_jalali_datetime()
     cursor.execute("UPDATE users SET last_login = ? WHERE id = ?", (now, user['id']))
     conn.commit()
     conn.close()
+
+    # ساخت توکن با در نظر گرفتن مسیر دیتابیس
+    user_data = {
+        'sub': user['username'],
+        'id': user['id'],
+        'role': user['role'],
+        'full_name': user['full_name'],
+        'tenant_db_path': tenant['db_path'], # ✅ مسیر دیتابیس در توکن ذخیره می‌شود
+        'tenant_name': tenant['name']
+    }
     
-    ip = req.client.host if req else "Unknown"
-    log_activity(user['id'], user['full_name'], user['role'], "ورود به سیستم", f"ورود موفق از IP: {ip}", ip)
-    
-    user_data = {'sub': user['username'], 'id': user['id'], 'role': user['role'], 'full_name': user['full_name']}
     access_token = create_access_token(user_data)
     refresh_token = create_refresh_token(user_data)
     
@@ -72,7 +98,7 @@ async def login(request: LoginRequest, req: Request = None):
 
 
 @router.post('/refresh', response_model=TokenResponse)
-async def refresh_token(request: RefreshTokenRequest):
+async def refresh_token(request: RefreshTokenRequest, current_user: dict = Depends(get_current_user)):
     """رفرش توکن دسترسی با استفاده از رفرش توکن"""
     payload = decode_token(request.refresh_token)
     
@@ -89,7 +115,8 @@ async def refresh_token(request: RefreshTokenRequest):
             detail="توکن نامعتبر"
         )
     
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute(
         "SELECT id, username, full_name, role FROM users WHERE username = ? AND is_active = 1",
@@ -144,7 +171,8 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
 
 @router.post('/change-password')
 async def change_password(request: UserChangePassword, current_user: Dict = Depends(get_current_user), req: Request = None):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT password, full_name FROM users WHERE id = ?", (current_user['id'],))
     result = cursor.fetchone()
@@ -175,7 +203,8 @@ async def change_password(request: UserChangePassword, current_user: Dict = Depe
 
 @router.get('/users', response_model=list[UserResponse])
 async def get_users(current_user: Dict = Depends(require_any_permission('user.manage', 'user.permissions'))):
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     
     # ✅ کوئری اصلاح‌شده با LEFT JOIN برای دریافت مستقیم نام بالاسری
@@ -208,7 +237,8 @@ async def get_users(current_user: Dict = Depends(require_any_permission('user.ma
 @router.get('/users/all-active')
 async def get_all_active_users(current_user: Dict = Depends(get_current_user)):
     """دریافت لیست تمام کاربران فعال (بدون فیلتر سلسله‌مراتب) مخصوص واگذاری"""
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT id, username, full_name, role FROM users WHERE is_active = 1 ORDER BY full_name")
     rows = [dict(r) for r in cursor.fetchall()]
@@ -219,7 +249,8 @@ async def get_all_active_users(current_user: Dict = Depends(get_current_user)):
 async def get_user(user_id: int, current_user: Dict = Depends(require_any_permission('user.manage', 'user.permissions'))):
     if current_user['role'] != 'admin' and user_id not in get_subtree_ids(current_user['id']):
         raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     cursor.execute("SELECT id, username, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, last_login, created_at, updated_at FROM users WHERE id = ?", (user_id,))
     user = cursor.fetchone(); conn.close()
     if not user: raise HTTPException(404, "کاربر یافت نشد")
@@ -235,7 +266,8 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
     else:
         parent_id = None if user_data.role == 'admin' else validate_parent(user_data.role, user_data.parent_id)
         
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     cursor.execute("SELECT id FROM users WHERE username = ?", (user_data.username,))
     if cursor.fetchone():
         conn.close(); raise HTTPException(400, "نام کاربری قبلاً ثبت شده است")
@@ -265,7 +297,8 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
 
 @router.put('/users/{user_id}', response_model=UserResponse)
 async def update_user(user_id: int, user_data: UserUpdate, current_user: Dict = Depends(require_user_manager), req: Request = None):
-    conn = get_connection(); cursor = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
     cursor.execute("SELECT id, role, parent_id, sales_target, target_date, full_name FROM users WHERE id = ?", (user_id,))
     target = cursor.fetchone()
     if not target:
@@ -335,7 +368,8 @@ async def get_user_dependencies(
     if not can_manage_user(current_user, user_id):
         raise HTTPException(403, "شما به این کاربر دسترسی ندارید")
         
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     
     cursor.execute("SELECT id, username, full_name FROM users WHERE id = ?", (user_id,))
@@ -386,7 +420,8 @@ async def delete_user(
     if user_id == current_user['id']:
         raise HTTPException(status_code=400, detail="نمی‌توانید خودتان را حذف کنید")
     
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     
     cursor.execute("SELECT id, role, username, full_name FROM users WHERE id = ?", (user_id,))
@@ -464,7 +499,8 @@ async def toggle_user_active(user_id: int, current_user: Dict = Depends(require_
     if user_id == current_user['id']:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="نمی‌توانید خودتان را غیرفعال کنید")
     
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT id, is_active, role, full_name FROM users WHERE id = ?", (user_id,))
     user = cursor.fetchone()
@@ -503,7 +539,8 @@ async def update_user_permissions(user_id: int, data: PermissionsUpdate, current
     if user_id == current_user['id']:
         raise HTTPException(400, "دسترسی‌های خودتان را نمی‌توانید تغییر دهید")
 
-    conn = get_connection()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute("SELECT id, role, full_name, permissions FROM users WHERE id = ?", (user_id,))
     target = cursor.fetchone()
@@ -546,6 +583,7 @@ async def get_supervisors(role: str, current_user: Dict = Depends(require_user_m
             return [{"id": current_user['id'], "full_name": current_user['full_name'], "username": current_user['username'], "role": current_user['role']}]
         return []
     target = 'admin' if role == 'manager' else 'manager'
-    conn = get_connection(); cur = conn.cursor()
+    conn = tenant_db_path = current_user.get('tenant_db_path')
+    conn = get_connection(db_path=tenant_db_path); cur = conn.cursor()
     cur.execute("SELECT id, full_name, username, role FROM users WHERE role = ? AND is_active = 1 ORDER BY full_name", (target,))
     rows = [dict(r) for r in cur.fetchall()]; conn.close(); return rows

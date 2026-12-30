@@ -90,6 +90,7 @@ class LoginRequest(BaseModel):
     username: str
     password: str
     remember_me: bool = False
+    tenant_slug: str | None = None
 
 class LoginResponse(BaseModel):
     access_token: str
