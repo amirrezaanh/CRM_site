@@ -634,7 +634,7 @@ def get_tasks_by_customer(customer_id, scope=None, db_path: str = None):
     return [dict(r) for r in results]
 
 def get_all_tasks(status=None, date_from=None, date_to=None, scope=None, db_path: str = None):
-    conn = get_connection(conn = get_connection(db_path)); cursor = conn.cursor()
+    conn = get_connection(db_path); cursor = conn.cursor() # ✅ اصلاح شد
     query = '''SELECT t.*, c.first_name, c.last_name, (c.first_name||' '||c.last_name) as customer_name, c.phone as customer_phone
         FROM tasks t LEFT JOIN customers c ON t.customer_id=c.id WHERE 1=1'''
     params = []
@@ -665,8 +665,8 @@ def get_today_tasks(scope=None, db_path: str = None):
     cursor.execute(query, params); results = cursor.fetchall(); conn.close()
     return [dict(r) for r in results]
 
-def get_pending_tasks(scope=None):
-    return get_all_tasks(status='pending', scope=scope)
+def get_pending_tasks(scope=None, db_path: str = None):
+    return get_all_tasks(status='pending', scope=scope, db_path=db_path)
 
 def get_task_by_id(task_id, scope=None, db_path: str = None):
     conn = get_connection(db_path); cursor = conn.cursor()
