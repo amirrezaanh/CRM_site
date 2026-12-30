@@ -81,6 +81,7 @@ class UserResponse(BaseModel):
     sales_target: int = 0
     target_date: Optional[str] = None
     target_start: Optional[str] = None
+    parent_name: str | None = None
 
     class Config:
         from_attributes = True

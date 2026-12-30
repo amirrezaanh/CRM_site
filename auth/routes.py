@@ -175,17 +175,34 @@ async def change_password(request: UserChangePassword, current_user: Dict = Depe
 
 @router.get('/users', response_model=list[UserResponse])
 async def get_users(current_user: Dict = Depends(require_any_permission('user.manage', 'user.permissions'))):
-    conn = get_connection(); cursor = conn.cursor()
-    cols = "id, username, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, last_login, created_at, updated_at"
+    conn = get_connection()
+    cursor = conn.cursor()
+    
+    # ✅ کوئری اصلاح‌شده با LEFT JOIN برای دریافت مستقیم نام بالاسری
+    base_query = """
+        SELECT u.id, u.username, u.full_name, u.role, u.is_active, u.parent_id, 
+               u.sales_target, u.target_date, u.target_start, u.permissions, 
+               u.last_login, u.created_at, u.updated_at,
+               p.full_name AS parent_name
+        FROM users u
+        LEFT JOIN users p ON u.parent_id = p.id
+    """
+    
     if current_user['role'] == 'admin':
-        cursor.execute(f"SELECT {cols} FROM users ORDER BY id DESC")
+        cursor.execute(base_query + " ORDER BY u.id DESC")
     else:
-        ids = get_subtree_ids(current_user['id']); ph = ",".join("?" * len(ids))
-        cursor.execute(f"SELECT {cols} FROM users WHERE id IN ({ph}) ORDER BY id DESC", ids)
-    users = cursor.fetchall(); conn.close()
+        ids = get_subtree_ids(current_user['id'])
+        ph = ",".join("?" * len(ids))
+        cursor.execute(base_query + f" WHERE u.id IN ({ph}) ORDER BY u.id DESC", ids)
+        
+    users = cursor.fetchall()
+    conn.close()
+    
     out = []
     for u in users:
-        d = dict(u); d['permissions'] = parse_permissions(d.get('permissions')); out.append(UserResponse(**d))
+        d = dict(u)
+        d['permissions'] = parse_permissions(d.get('permissions'))
+        out.append(UserResponse(**d))
     return out
 
 @router.get('/users/all-active')
