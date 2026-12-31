@@ -113,7 +113,7 @@ export class Auth {
             const payload = {
                 username: username,
                 password: password,
-                tenant_slug: tenantSlug // ✅ ارسال نامک مجموعه به بک‌اند
+                tenant_slug: tenantSlug
             };
 
             const response = await fetch('/api/auth/login', {
@@ -129,9 +129,15 @@ export class Auth {
 
             const data = await response.json();
             
-            localStorage.setItem('access_token', data.access_token);
-            localStorage.setItem('refresh_token', data.refresh_token);
-            localStorage.setItem('user', JSON.stringify(data.user));
+            // ✅ اصلاح حیاتی: استفاده از ثابت‌های تعریف‌شده در بالای فایل
+            localStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
+            localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
+            localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+            
+            // ✅ به‌روزرسانی فوری متغیرهای کلاس تا حتی بدون رفرش صفحه هم کار کند
+            this.accessToken = data.access_token;
+            this.refreshToken = data.refresh_token;
+            this.user = data.user;
             
             return data;
         } catch (error) {
