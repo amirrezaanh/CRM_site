@@ -17,7 +17,7 @@ window.fetch = async function(url, options = {}) {
         // اگر توکن منقضی شده باشد
         if (response.status === 401 && url.startsWith('/api/') && auth.accessToken) {
             // تلاش برای رفرش توکن
-            const refreshed = await auth.refreshToken();
+            const refreshed = await auth.refreshAccessToken();
             if (refreshed) {
                 // دوباره درخواست با توکن جدید
                 options.headers = options.headers || {};
