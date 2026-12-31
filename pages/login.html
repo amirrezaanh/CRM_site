@@ -448,41 +448,48 @@
         })();
 
         // رویداد submit فرم
-        form.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            hideError();
-            
-            const username = usernameInput.value.trim();
-            const password = passwordInput.value.trim();
-            const rememberMe = rememberMeInput.checked;
-
-            if (!username || !password) {
-                showError('لطفاً نام کاربری و رمز عبور را وارد کنید');
-                return;
-            }
-
-            setLoading(true);
-
-            try {
-                const result = await auth.login(username, password, rememberMe);
+        document.addEventListener('DOMContentLoaded', function() {
+        // ✅ تعریف صحیح متغیر form
+        const loginForm = document.getElementById('loginForm');
+        
+        if (loginForm) {
+            loginForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
                 
-                if (result.success) {
-                    toast.success(`خوش آمدید ${result.user.full_name} 👋`);
-                    setTimeout(() => {
-                        window.location.href = '/';
-                    }, 300);
-                } else {
-                    showError(result.error || 'نام کاربری یا رمز عبور اشتباه است');
-                    passwordInput.value = '';
-                    passwordInput.focus();
+                // ✅ دریافت مقادیر با استفاده از IDهای صحیح
+                const usernameInput = document.getElementById('loginUsername');
+                const passwordInput = document.getElementById('loginPassword');
+                const tenantSlugInput = document.getElementById('loginTenantSlug');
+                
+                const username = usernameInput ? usernameInput.value.trim() : '';
+                const password = passwordInput ? passwordInput.value : '';
+                // ✅ اگر فیلد نامک مجموعه وجود داشت و پر شده بود، آن را می‌گیرد، در غیر این صورت null
+                const tenantSlug = (tenantSlugInput && tenantSlugInput.value.trim()) ? tenantSlugInput.value.trim() : null;
+
+                const submitBtn = this.querySelector('button[type="submit"]');
+                const originalBtnText = submitBtn.innerHTML;
+                
+                try {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ورود...';
+                    
+                    // ✅ ارسال نامک مجموعه به تابع لاگین در auth.js
+                    await auth.login(username, password, tenantSlug);
+                    
+                    // هدایت به داشبورد پس از موفقیت
+                    window.location.href = '/';
+                    
+                } catch (error) {
+                    // نمایش خطا به کاربر
+                    alert('خطا: ' + error.message);
+                    
+                    // بازگرداندن دکمه به حالت اول
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnText;
                 }
-            } catch (error) {
-                showError('خطا در ارتباط با سرور. لطفاً مجدداً تلاش کنید.');
-                console.error('❌ خطا:', error);
-            } finally {
-                setLoading(false);
-            }
-        });
+            });
+        }
+    });
 
         // Enter در فیلدها
         usernameInput.addEventListener('keydown', (e) => {

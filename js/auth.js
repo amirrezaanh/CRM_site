@@ -111,16 +111,14 @@ export class Auth {
     async login(username, password, tenantSlug = null) {
         try {
             const payload = {
-                username: username.trim(),
+                username: username,
                 password: password,
-                tenant_slug: tenantSlug ? tenantSlug.trim() : null // ✅ ارسال نامک مجموعه
+                tenant_slug: tenantSlug // ✅ ارسال نامک مجموعه به بک‌اند
             };
 
             const response = await fetch('/api/auth/login', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
 
@@ -131,7 +129,6 @@ export class Auth {
 
             const data = await response.json();
             
-            // ذخیره توکن و اطلاعات کاربر
             localStorage.setItem('access_token', data.access_token);
             localStorage.setItem('refresh_token', data.refresh_token);
             localStorage.setItem('user', JSON.stringify(data.user));
