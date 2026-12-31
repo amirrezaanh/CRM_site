@@ -277,40 +277,34 @@
             </div>
 
             <!-- فرم لاگین -->
-            <form class="login-form" id="loginForm" autocomplete="off">
+            <form id="loginForm" class="login-form">
+                <!-- فیلد نامک مجموعه (اختیاری برای سوپر ادمین، الزامی برای کاربران عادی) -->
                 <div class="form-group">
                     <label for="loginTenantSlug">نامک مجموعه (Tenant Slug)</label>
                     <input type="text" id="loginTenantSlug" placeholder="مثال: my-company" style="direction: ltr; text-align: left;">
                     <small style="color: #6C7293; font-size: 11px; display: block; margin-top: 4px;">
-                        💡 نکته: برای ورود <strong>سوپر ادمین</strong>،خالی بگذارید <code>superadmin</code>
+                        💡 برای ورود <strong>سوپر ادمین</strong>، این فیلد را خالی بگذارید و از نام کاربری <code>superadmin</code> استفاده کنید.
                     </small>
                 </div>
 
                 <div class="form-group">
-                    <label>نام کاربری <span class="required">*</span></label>
+                    <label for="username">نام کاربری</label>
                     <input type="text" id="username" placeholder="نام کاربری خود را وارد کنید" required autofocus>
                 </div>
 
                 <div class="form-group">
-                    <label>رمز عبور <span class="required">*</span></label>
+                    <label for="password">رمز عبور</label>
                     <input type="password" id="password" placeholder="رمز عبور خود را وارد کنید" required>
                 </div>
 
-                <div class="login-options">
-                    <label class="remember-me">
-                        <input type="checkbox" id="rememberMe">
-                        <span>مرا به خاطر بسپار</span>
-                    </label>
-                    <a href="#" class="forgot-password" onclick="toast.info('با مدیر سیستم تماس بگیرید')">
-                        <i class="fas fa-key" style="margin-left: 4px;"></i>
-                        فراموشی رمز عبور
-                    </a>
-                </div>
-
-                <button type="submit" class="login-btn" id="loginBtn">
-                    <i class="fas fa-sign-in-alt"></i>
-                    <span>ورود به سیستم</span>
+                <button type="submit" id="loginBtn" class="btn-login">
+                    <i class="fas fa-sign-in-alt"></i> ورود به سیستم
                 </button>
+                
+                <!-- محل نمایش خطا -->
+                <div id="loginError" class="error-message" style="display: none; color: #EF4444; margin-top: 10px; text-align: center;">
+                    <i class="fas fa-exclamation-circle"></i> <span id="errorMessage"></span>
+                </div>
             </form>
 
             <div class="login-footer">
@@ -326,189 +320,77 @@
     <div id="toastContainer" style="position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:auto;max-width:90%;"></div>
 
     <!-- Scripts -->
-    <script type="module">
-        import { auth } from '../js/auth.js';
-
-        // تعریف toast ساده برای صفحه لاگین
-        const toast = {
-            success: (msg) => {
-                const container = document.getElementById('toastContainer');
-                const toastEl = document.createElement('div');
-                toastEl.style.cssText = `
-                    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                    color: white;
-                    padding: 12px 20px;
-                    border-radius: 12px;
-                    font-family: 'Vazirmatn', sans-serif;
-                    font-size: 14px;
-                    font-weight: 600;
-                    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-                    pointer-events: auto;
-                    animation: slideDown 0.3s ease forwards;
-                `;
-                toastEl.innerHTML = `<i class="fas fa-check-circle" style="margin-left: 10px;"></i> ${msg}`;
-                container.appendChild(toastEl);
-                setTimeout(() => {
-                    toastEl.style.opacity = '0';
-                    toastEl.style.transform = 'translateY(-20px)';
-                    setTimeout(() => toastEl.remove(), 300);
-                }, 3000);
-            },
-            info: (msg) => {
-                const container = document.getElementById('toastContainer');
-                const toastEl = document.createElement('div');
-                toastEl.style.cssText = `
-                    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-                    color: white;
-                    padding: 12px 20px;
-                    border-radius: 12px;
-                    font-family: 'Vazirmatn', sans-serif;
-                    font-size: 14px;
-                    font-weight: 600;
-                    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
-                    pointer-events: auto;
-                    animation: slideDown 0.3s ease forwards;
-                `;
-                toastEl.innerHTML = `<i class="fas fa-info-circle" style="margin-left: 10px;"></i> ${msg}`;
-                container.appendChild(toastEl);
-                setTimeout(() => {
-                    toastEl.style.opacity = '0';
-                    toastEl.style.transform = 'translateY(-20px)';
-                    setTimeout(() => toastEl.remove(), 300);
-                }, 3000);
-            }
-        };
-
-        document.getElementById('loginForm')?.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const username = document.getElementById('loginUsername').value;
-            const password = document.getElementById('loginPassword').value;
-            // ✅ خواندن نامک مجموعه (اگر فیلد وجود داشت و پر شده بود)
-            const tenantSlugInput = document.getElementById('loginTenantSlug');
-            const tenantSlug = tenantSlugInput ? tenantSlugInput.value.trim() : null;
-
-            const submitBtn = this.querySelector('button[type="submit"]');
-            const originalBtnText = submitBtn.innerHTML;
-            
-            try {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ورود...';
-                
-                // ✅ ارسال tenantSlug به تابع لاگین
-                await auth.login(username, password, tenantSlug);
-                
-                // هدایت به داشبورد پس از موفقیت
-                window.location.href = '/';
-                
-            } catch (error) {
-                alert('خطا: ' + error.message);
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = originalBtnText;
-            }
-        });
-        const usernameInput = document.getElementById('username');
-        const passwordInput = document.getElementById('password');
-        const rememberMeInput = document.getElementById('rememberMe');
-        const loginBtn = document.getElementById('loginBtn');
-        const errorDiv = document.getElementById('loginError');
-        const errorMessage = document.getElementById('errorMessage');
-
-        // نمایش خطا
-        function showError(message) {
-            errorMessage.textContent = message;
-            errorDiv.classList.add('show');
-            setTimeout(() => errorDiv.classList.remove('show'), 5000);
-        }
-
-        // مخفی کردن خطا
-        function hideError() {
-            errorDiv.classList.remove('show');
-        }
-
-        // تنظیم حالت دکمه
-        function setLoading(isLoading) {
-            loginBtn.disabled = isLoading;
-            if (isLoading) {
-                loginBtn.innerHTML = '<i class="fas fa-spinner"></i> در حال ورود...';
-            } else {
-                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> <span>ورود به سیستم</span>';
-            }
-        }
-
-        // بررسی لاگین قبلی
-        (async function checkExistingLogin() {
-            if (auth.isAuthenticated) {
-                const isValid = await auth.checkAuth();
-                if (isValid) {
-                    window.location.href = '/';
-                    return;
-                }
-            }
-        })();
-
-        // رویداد submit فرم
+    <script>
         document.addEventListener('DOMContentLoaded', function() {
-        // ✅ تعریف صحیح متغیر form
-        const loginForm = document.getElementById('loginForm');
-        
-        if (loginForm) {
-            loginForm.addEventListener('submit', async function(e) {
-                e.preventDefault();
-                
-                // ✅ دریافت مقادیر با استفاده از IDهای صحیح
-                const usernameInput = document.getElementById('loginUsername');
-                const passwordInput = document.getElementById('loginPassword');
-                const tenantSlugInput = document.getElementById('loginTenantSlug');
-                
-                const username = usernameInput ? usernameInput.value.trim() : '';
-                const password = passwordInput ? passwordInput.value : '';
-                // ✅ اگر فیلد نامک مجموعه وجود داشت و پر شده بود، آن را می‌گیرد، در غیر این صورت null
-                const tenantSlug = (tenantSlugInput && tenantSlugInput.value.trim()) ? tenantSlugInput.value.trim() : null;
+            // ✅ تعریف صحیح متغیرها با IDهای دقیقاً مطابق با HTML
+            const loginForm = document.getElementById('loginForm');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const tenantSlugInput = document.getElementById('loginTenantSlug'); // فیلد جدید نامک مجموعه
+            const loginBtn = document.getElementById('loginBtn');
+            const errorDiv = document.getElementById('loginError');
+            const errorMessage = document.getElementById('errorMessage');
 
-                const submitBtn = this.querySelector('button[type="submit"]');
-                const originalBtnText = submitBtn.innerHTML;
-                
-                try {
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ورود...';
+            if (loginForm) {
+                loginForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
                     
-                    // ✅ ارسال نامک مجموعه به تابع لاگین در auth.js
-                    await auth.login(username, password, tenantSlug);
-                    
-                    // هدایت به داشبورد پس از موفقیت
-                    window.location.href = '/';
-                    
-                } catch (error) {
-                    // نمایش خطا به کاربر
-                    alert('خطا: ' + error.message);
-                    
-                    // بازگرداندن دکمه به حالت اول
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = originalBtnText;
-                }
-            });
-        }
-    });
+                    // ✅ خواندن مقادیر با بررسی null برای جلوگیری از خطا
+                    const username = usernameInput ? usernameInput.value.trim() : '';
+                    const password = passwordInput ? passwordInput.value : '';
+                    const tenantSlug = (tenantSlugInput && tenantSlugInput.value.trim()) ? tenantSlugInput.value.trim() : null;
 
-        // Enter در فیلدها
-        usernameInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                passwordInput.focus();
+                    const submitBtn = this.querySelector('button[type="submit"]') || loginBtn;
+                    const originalBtnText = submitBtn ? submitBtn.innerHTML : 'ورود به سیستم';
+                    
+                    // پاک کردن خطاهای قبلی
+                    if (errorDiv) errorDiv.style.display = 'none';
+
+                    try {
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ورود...';
+                        }
+                        
+                        // ✅ ارسال نامک مجموعه به تابع لاگین در auth.js
+                        await auth.login(username, password, tenantSlug);
+                        
+                        // هدایت به داشبورد پس از موفقیت
+                        window.location.href = '/';
+                        
+                    } catch (error) {
+                        console.error('❌ خطا در لاگین:', error);
+                        if (errorMessage) errorMessage.textContent = error.message;
+                        if (errorDiv) errorDiv.style.display = 'block';
+                        
+                        // بازگرداندن دکمه به حالت اول
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = originalBtnText;
+                        }
+                    }
+                });
+            }
+
+            // ✅ پشتیبانی از کلید Enter در فیلدها
+            if (usernameInput) {
+                usernameInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        passwordInput.focus();
+                    }
+                });
+            }
+            
+            if (passwordInput) {
+                passwordInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (loginForm) loginForm.dispatchEvent(new Event('submit')); // ✅ اصلاح خطای form is not defined
+                    }
+                });
             }
         });
-
-        passwordInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                form.dispatchEvent(new Event('submit'));
-            }
-        });
-
-        // پاک کردن خطا با تایپ
-        usernameInput.addEventListener('input', hideError);
-        passwordInput.addEventListener('input', hideError);
     </script>
 
     <style>
