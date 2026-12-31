@@ -2,7 +2,7 @@
 // فایل اصلی - مدیریت کل برنامه
 // ============================================
 
-import { auth } from './auth.js';
+import { auth, updateUserInfo } from './auth.js';
 import { 
     renderSidebar, 
     renderHeader, 
