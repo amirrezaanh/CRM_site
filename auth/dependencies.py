@@ -17,20 +17,15 @@ from database import get_connection
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 def get_current_user(token: str = Depends(oauth2_scheme)):
-    """دریافت و اعتبارسنجی کاربر جاری از روی توکن"""
     payload = decode_token(token)
     if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="توکن نامعتبر یا منقضی شده است",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="توکن نامعتبر یا منقضی شده است")
     
-    # ✅ اصلاح حیاتی: اگر کاربر سوپر ادمین است، نیازی به جستجو در جدول users نیست
+    # ✅ اگر کاربر سوپر ادمین است، نیازی به جستجو در جدول users نیست
     if payload.get('role') == 'superadmin':
         return payload
     
-    # برای کاربران عادی، بررسی فعال بودن در دیتابیس مستاجر (Tenant)
+    # برای کاربران عادی، بررسی در دیتابیس مستاجر
     tenant_db_path = payload.get('tenant_db_path')
     conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
@@ -43,13 +38,8 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
     conn.close()
     
     if not user or not user['is_active']:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="کاربر یافت نشد یا حساب کاربری غیرفعال است",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="کاربر یافت نشد یا حساب غیرفعال است")
         
-    # ادغام اطلاعات توکن با اطلاعات دیتابیس
     return {**payload, **dict(user)}
 
 def require_role(allowed_roles: list):

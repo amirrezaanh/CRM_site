@@ -114,19 +114,18 @@ class TenantManager:
         
         if admin:
             now_str = str(jdatetime.datetime.now())
-            # ✅ اضافه کردن تمام فیلدهای اجباری مدل UserResponse برای جلوگیری از خطای Pydantic
             return {
                 "id": admin['id'], 
                 "username": admin['username'], 
                 "full_name": admin['full_name'], 
                 "role": "superadmin", 
-                "tenant_db_path": "master",
-                "is_active": True,          # ✅ فیلد اجباری
-                "created_at": now_str,      # ✅ فیلد اجباری
-                "updated_at": now_str,      # ✅ فیلد اجباری
-                "last_login": None,         # ✅ اختیاری اما بهتر است باشد
-                "permissions": [],          # ✅ اختیاری اما بهتر است باشد
-                "parent_id": None           # ✅ اختیاری اما بهتر است باشد
+                "tenant_db_path": self.master_db_path,  # ✅ اصلاح حیاتی: استفاده از مسیر کامل فایل
+                "is_active": True,
+                "created_at": now_str,
+                "updated_at": now_str,
+                "last_login": None,
+                "permissions": [],
+                "parent_id": None
             }
         return None
 
