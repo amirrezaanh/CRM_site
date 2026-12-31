@@ -107,30 +107,39 @@ export class Auth {
         return {};
     }
 
-    async login(username, password, rememberMe = false) {
+    // در کلاس Auth یا تابع login در فایل js/auth.js
+    async login(username, password, tenantSlug = null) {
         try {
-            this.isLoading = true;
+            const payload = {
+                username: username.trim(),
+                password: password,
+                tenant_slug: tenantSlug ? tenantSlug.trim() : null // ✅ ارسال نامک مجموعه
+            };
+
             const response = await fetch('/api/auth/login', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password, remember_me: rememberMe })
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
             });
 
-            const data = await response.json();
-
             if (!response.ok) {
-                throw new Error(data.detail || 'خطا در ورود به سیستم');
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'خطا در ورود به سیستم');
             }
 
-            this.saveTokens(data.access_token, data.refresh_token, rememberMe);
-            this.saveUser(data.user, rememberMe);
+            const data = await response.json();
             
-            return { success: true, user: data.user };
+            // ذخیره توکن و اطلاعات کاربر
+            localStorage.setItem('access_token', data.access_token);
+            localStorage.setItem('refresh_token', data.refresh_token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+            
+            return data;
         } catch (error) {
             console.error('❌ خطا در لاگین:', error);
-            return { success: false, error: error.message };
-        } finally {
-            this.isLoading = false;
+            throw error;
         }
     }
 
