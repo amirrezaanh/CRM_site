@@ -2,7 +2,7 @@
 // فایل اصلی - مدیریت کل برنامه
 // ============================================
 
-import { auth, updateUserInfo, setupMenuByRole } from './auth.js';
+import { auth } from './auth.js';
 import { 
     renderSidebar, 
     renderHeader, 
