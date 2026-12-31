@@ -111,8 +111,23 @@ class TenantManager:
         cursor.execute("SELECT id, username, full_name FROM super_admins WHERE username = ? AND password = ?", (username, hashed))
         admin = cursor.fetchone()
         conn.close()
+        
         if admin:
-            return {"id": admin['id'], "username": admin['username'], "full_name": admin['full_name'], "role": "superadmin", "tenant_db_path": "master"}
+            now_str = str(jdatetime.datetime.now())
+            # ✅ اضافه کردن تمام فیلدهای اجباری مدل UserResponse برای جلوگیری از خطای Pydantic
+            return {
+                "id": admin['id'], 
+                "username": admin['username'], 
+                "full_name": admin['full_name'], 
+                "role": "superadmin", 
+                "tenant_db_path": "master",
+                "is_active": True,          # ✅ فیلد اجباری
+                "created_at": now_str,      # ✅ فیلد اجباری
+                "updated_at": now_str,      # ✅ فیلد اجباری
+                "last_login": None,         # ✅ اختیاری اما بهتر است باشد
+                "permissions": [],          # ✅ اختیاری اما بهتر است باشد
+                "parent_id": None           # ✅ اختیاری اما بهتر است باشد
+            }
         return None
 
 tenant_manager = TenantManager()
