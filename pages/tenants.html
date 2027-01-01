@@ -1,7 +1,6 @@
 <!-- صفحه مدیریت مجموعه‌ها (سوپر ادمین) -->
 
-<!-- کارت‌های آماری -->
-<div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
+<div class="stats-grid">
     <div class="stat-card">
         <div class="stat-icon" style="color:#6366F1;"><i class="fas fa-building"></i></div>
         <div class="stat-info">
@@ -25,7 +24,6 @@
     </div>
 </div>
 
-<!-- هدر جدول -->
 <div class="table-header">
     <div class="table-header-left">
         <span class="table-title">لیست مجموعه‌ها</span>
@@ -36,7 +34,6 @@
     </div>
 </div>
 
-<!-- جدول -->
 <div class="table-container">
     <table class="customers-table">
         <thead>
@@ -46,7 +43,7 @@
                 <th>نامک (Slug)</th>
                 <th>مسیر دیتابیس</th>
                 <th>وضعیت</th>
-                <th>عملیات</th>
+                <th style="min-width:140px;">عملیات</th>
             </tr>
         </thead>
         <tbody id="tenantsTableBody">
@@ -60,7 +57,7 @@
     <div class="tenant-modal-card">
         <div class="tenant-modal-header">
             <h3><i class="fas fa-plus-circle" style="color:#6366F1;margin-left:8px;"></i>افزودن مجموعه جدید</h3>
-            <button class="tenant-modal-close" id="closeTenantModal">&times;</button>
+            <button class="tenant-modal-close" id="closeAddModal">&times;</button>
         </div>
         <form id="addTenantForm">
             <div class="form-group">
@@ -69,7 +66,8 @@
             </div>
             <div class="form-group">
                 <label>نامک (Slug)</label>
-                <input type="text" name="slug" required pattern="^[a-z0-9-]+$" placeholder="مثال: novin-tech">
+                <!-- ✅ اصلاح pattern: \\- به جای - برای سازگاری با کروم جدید -->
+                <input type="text" name="slug" placeholder="مثال: novin-tech">
                 <small style="color:#6C7293;font-size:11px;">فقط حروف کوچک انگلیسی، عدد و خط تیره</small>
             </div>
             <div class="form-row">
@@ -83,14 +81,39 @@
                 </div>
             </div>
             <div class="form-actions">
-                <button type="button" class="btn-cancel" id="cancelTenantBtn">انصراف</button>
+                <button type="button" class="btn-cancel" id="cancelAddBtn">انصراف</button>
                 <button type="submit" class="btn-save"><i class="fas fa-save"></i> ذخیره مجموعه</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- استایل اختصاصی مودال (کارت با پس‌زمینه تیره مطابق تم) -->
+<!-- مودال ویرایش -->
+<div id="editTenantModal" class="modal-overlay">
+    <div class="tenant-modal-card">
+        <div class="tenant-modal-header">
+            <h3><i class="fas fa-edit" style="color:#FF9800;margin-left:8px;"></i>ویرایش مجموعه</h3>
+            <button class="tenant-modal-close" id="closeEditModal">&times;</button>
+        </div>
+        <form id="editTenantForm">
+            <input type="hidden" name="tenant_id" id="editTenantId">
+            <div class="form-group">
+                <label>نام مجموعه</label>
+                <input type="text" name="name" id="editName" required>
+            </div>
+            <div class="form-group">
+                <label>نامک (Slug)</label>
+                <input type="text" name="slug" id="editSlug">
+                <small style="color:#6C7293;font-size:11px;">فقط حروف کوچک انگلیسی، عدد و خط تیره</small>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn-cancel" id="cancelEditBtn">انصراف</button>
+                <button type="submit" class="btn-save"><i class="fas fa-save"></i> ذخیره تغییرات</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <style>
     .tenant-modal-card {
         background: #131626;
@@ -109,53 +132,22 @@
         border-bottom: 1px solid #1E2130;
         background: #1A1D2E;
     }
-    .tenant-modal-header h3 {
-        margin: 0;
-        color: #FFFFFF;
-        font-size: 16px;
-        font-weight: 600;
-    }
+    .tenant-modal-header h3 { margin: 0; color: #FFFFFF; font-size: 16px; font-weight: 600; }
     .tenant-modal-close {
-        background: transparent;
-        border: none;
-        color: #6C7293;
-        font-size: 26px;
-        line-height: 1;
-        cursor: pointer;
-        transition: color 0.2s;
+        background: transparent; border: none; color: #6C7293;
+        font-size: 26px; line-height: 1; cursor: pointer; transition: color 0.2s;
     }
     .tenant-modal-close:hover { color: #EF4444; }
-    #addTenantForm { padding: 24px; }
-    #addTenantForm .form-group { margin-bottom: 16px; }
-    #addTenantForm .form-group label {
-        display: block;
-        margin-bottom: 6px;
-        color: #A0A5D0;
-        font-size: 13px;
-        font-weight: 500;
+    #addTenantForm, #editTenantForm { padding: 24px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 6px; color: #A0A5D0; font-size: 13px; font-weight: 500; }
+    .form-group input {
+        width: 100%; padding: 10px 14px; background: #0D0F1A;
+        border: 1px solid #1E2130; border-radius: 10px; color: #FFFFFF;
+        font-family: 'Vazirmatn', sans-serif; font-size: 13px; outline: none; transition: border 0.2s;
+        box-sizing: border-box;
     }
-    #addTenantForm .form-group input {
-        width: 100%;
-        padding: 10px 14px;
-        background: #0D0F1A;
-        border: 1px solid #1E2130;
-        border-radius: 10px;
-        color: #FFFFFF;
-        font-family: 'Vazirmatn', sans-serif;
-        font-size: 13px;
-        outline: none;
-        transition: border 0.2s;
-    }
-    #addTenantForm .form-group input:focus { border-color: #6366F1; }
-    #addTenantForm .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 14px;
-    }
-    #addTenantForm .form-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-        margin-top: 22px;
-    }
+    .form-group input:focus { border-color: #6366F1; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 </style>

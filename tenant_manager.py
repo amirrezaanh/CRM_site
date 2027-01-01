@@ -129,5 +129,62 @@ class TenantManager:
                 "parent_id": None
             }
         return None
+    
+    def update_tenant_status(self, tenant_id: int, status: str) -> Dict[str, Any]:
+        """تغییر وضعیت مجموعه (active/inactive)"""
+        if status not in ('active', 'inactive'):
+            return {"success": False, "message": "وضعیت نامعتبر"}
+        conn = sqlite3.connect(self.master_db_path)
+        cursor = conn.cursor()
+        cursor.execute("UPDATE tenants SET status = ? WHERE id = ?", (status, tenant_id))
+        conn.commit()
+        affected = cursor.rowcount
+        conn.close()
+        if affected == 0:
+            return {"success": False, "message": "مجموعه یافت نشد"}
+        return {"success": True, "message": "وضعیت با موفقیت تغییر کرد"}
+
+    def update_tenant(self, tenant_id: int, name: str, slug: str) -> Dict[str, Any]:
+        """ویرایش نام و نامک مجموعه"""
+        conn = sqlite3.connect(self.master_db_path)
+        cursor = conn.cursor()
+        # چک تکراری نبودن slug (به جز خود این رکورد)
+        cursor.execute("SELECT id FROM tenants WHERE slug = ? AND id != ?", (slug.strip().lower(), tenant_id))
+        if cursor.fetchone():
+            conn.close()
+            return {"success": False, "message": "این نامک قبلاً برای مجموعه دیگری ثبت شده است"}
+        cursor.execute("UPDATE tenants SET name = ?, slug = ? WHERE id = ?", 
+                       (name.strip(), slug.strip().lower(), tenant_id))
+        conn.commit()
+        affected = cursor.rowcount
+        conn.close()
+        if affected == 0:
+            return {"success": False, "message": "مجموعه یافت نشد"}
+        return {"success": True, "message": "مجموعه با موفقیت ویرایش شد"}
+
+    def delete_tenant(self, tenant_id: int) -> Dict[str, Any]:
+        """حذف مجموعه و دیتابیس اختصاصی آن"""
+        conn = sqlite3.connect(self.master_db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT db_path FROM tenants WHERE id = ?", (tenant_id,))
+        tenant = cursor.fetchone()
+        if not tenant:
+            conn.close()
+            return {"success": False, "message": "مجموعه یافت نشد"}
+        
+        db_path = tenant['db_path']
+        cursor.execute("DELETE FROM tenants WHERE id = ?", (tenant_id,))
+        conn.commit()
+        conn.close()
+        
+        # حذف فایل دیتابیس فیزیکی
+        try:
+            if os.path.exists(db_path):
+                os.remove(db_path)
+        except Exception as e:
+            print(f"خطا در حذف فایل دیتابیس: {e}")
+        
+        return {"success": True, "message": "مجموعه با موفقیت حذف شد"}
 
 tenant_manager = TenantManager()

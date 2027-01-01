@@ -97,6 +97,36 @@ async def login_page():
         return FileResponse(login_path)
     return {"error": "login.html not found"}
 
+@app.put("/api/superadmin/tenants/{tenant_id}/status")
+async def toggle_tenant_status(tenant_id: int, data: dict, current_user: dict = Depends(get_current_user)):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+    status = data.get('status')
+    if not status:
+        raise HTTPException(status_code=400, detail="فیلد status الزامی است")
+    result = tenant_manager.update_tenant_status(tenant_id, status)
+    if not result['success']:
+        raise HTTPException(status_code=400, detail=result['message'])
+    return result
+
+@app.put("/api/superadmin/tenants/{tenant_id}")
+async def edit_tenant(tenant_id: int, data: dict, current_user: dict = Depends(get_current_user)):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+    result = tenant_manager.update_tenant(tenant_id, data.get('name', ''), data.get('slug', ''))
+    if not result['success']:
+        raise HTTPException(status_code=400, detail=result['message'])
+    return result
+
+@app.delete("/api/superadmin/tenants/{tenant_id}")
+async def delete_tenant(tenant_id: int, current_user: dict = Depends(get_current_user)):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+    result = tenant_manager.delete_tenant(tenant_id)
+    if not result['success']:
+        raise HTTPException(status_code=400, detail=result['message'])
+    return result
+
 # ============================================
 # مدل‌های داده
 # ============================================
