@@ -56,11 +56,11 @@
 </div>
 
 <!-- مودال افزودن -->
-<div id="addTenantModal" class="modal-overlay" style="display:none;">
-    <div class="modal-content" style="max-width:520px;">
-        <div class="modal-header">
+<div id="addTenantModal" class="modal-overlay">
+    <div class="tenant-modal-card">
+        <div class="tenant-modal-header">
             <h3><i class="fas fa-plus-circle" style="color:#6366F1;margin-left:8px;"></i>افزودن مجموعه جدید</h3>
-            <button class="modal-close" id="closeTenantModal">&times;</button>
+            <button class="tenant-modal-close" id="closeTenantModal">&times;</button>
         </div>
         <form id="addTenantForm">
             <div class="form-group">
@@ -90,12 +90,72 @@
     </div>
 </div>
 
-<!-- استایل تیره برای فیلدهای مودال (مطابق بقیه صفحات) -->
+<!-- استایل اختصاصی مودال (کارت با پس‌زمینه تیره مطابق تم) -->
 <style>
-    #addTenantModal .form-group { margin-bottom:16px; }
-    #addTenantModal .form-group label { display:block; margin-bottom:6px; color:#A0A5D0; font-size:13px; font-weight:500; }
-    #addTenantModal .form-group input { width:100%; padding:10px 14px; background:#1A1D2E; border:1px solid #1E2130; border-radius:10px; color:#FFFFFF; font-family:'Vazirmatn',sans-serif; font-size:13px; outline:none; transition:border .2s; }
-    #addTenantModal .form-group input:focus { border-color:#6366F1; }
-    #addTenantModal .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-    #addTenantModal .form-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+    .tenant-modal-card {
+        background: #131626;
+        border: 1px solid #1E2130;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 520px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+    }
+    .tenant-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 18px 24px;
+        border-bottom: 1px solid #1E2130;
+        background: #1A1D2E;
+    }
+    .tenant-modal-header h3 {
+        margin: 0;
+        color: #FFFFFF;
+        font-size: 16px;
+        font-weight: 600;
+    }
+    .tenant-modal-close {
+        background: transparent;
+        border: none;
+        color: #6C7293;
+        font-size: 26px;
+        line-height: 1;
+        cursor: pointer;
+        transition: color 0.2s;
+    }
+    .tenant-modal-close:hover { color: #EF4444; }
+    #addTenantForm { padding: 24px; }
+    #addTenantForm .form-group { margin-bottom: 16px; }
+    #addTenantForm .form-group label {
+        display: block;
+        margin-bottom: 6px;
+        color: #A0A5D0;
+        font-size: 13px;
+        font-weight: 500;
+    }
+    #addTenantForm .form-group input {
+        width: 100%;
+        padding: 10px 14px;
+        background: #0D0F1A;
+        border: 1px solid #1E2130;
+        border-radius: 10px;
+        color: #FFFFFF;
+        font-family: 'Vazirmatn', sans-serif;
+        font-size: 13px;
+        outline: none;
+        transition: border 0.2s;
+    }
+    #addTenantForm .form-group input:focus { border-color: #6366F1; }
+    #addTenantForm .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+    #addTenantForm .form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 22px;
+    }
 </style>
