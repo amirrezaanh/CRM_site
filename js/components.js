@@ -73,6 +73,8 @@ function updatePersianDate() {
 // ============================================
 
 export function renderHeader(container, pageTitle = 'داشبورد') {
+    const isSuperAdmin = auth.user?.role === 'superadmin';
+
     container.innerHTML = `
         <div class="header-left">
             <h1 class="page-title" id="pageTitle">${pageTitle}</h1>
@@ -84,29 +86,31 @@ export function renderHeader(container, pageTitle = 'داشبورد') {
                 <input type="text" placeholder="جستجوی سراسری ( مشتری، فاکتور،...)" />
             </div>
             
-            <button class="header-btn" id="reminderBtn" title="یادآورها" style="position: relative;">
-                <i class="fas fa-bell"></i>
-                <span>یادآورها</span>
-                <span id="reminderBadge" style="
-                    position: absolute;
-                    top: -6px;
-                    right: -6px;
-                    background: #EF4444;
-                    color: #FFFFFF;
-                    border-radius: 50%;
-                    padding: 2px 6px;
-                    font-size: 10px;
-                    font-weight: 700;
-                    min-width: 18px;
-                    text-align: center;
-                    display: none;
-                ">0</span>
-            </button>
-            
-            <button class="header-btn" title="تنظیمات">
-                <i class="fas fa-cog"></i>
-                <span>تنظیمات</span>
-            </button>
+            ${!isSuperAdmin ? `
+                <button class="header-btn" id="reminderBtn" title="یادآورها" style="position: relative;">
+                    <i class="fas fa-bell"></i>
+                    <span>یادآورها</span>
+                    <span id="reminderBadge" style="
+                        position: absolute;
+                        top: -6px;
+                        right: -6px;
+                        background: #EF4444;
+                        color: #FFFFFF;
+                        border-radius: 50%;
+                        padding: 2px 6px;
+                        font-size: 10px;
+                        font-weight: 700;
+                        min-width: 18px;
+                        text-align: center;
+                        display: none;
+                    ">0</span>
+                </button>
+
+                <button class="header-btn" title="تنظیمات">
+                    <i class="fas fa-cog"></i>
+                    <span>تنظیمات</span>
+                </button>
+            ` : ''}
             
             <button class="header-btn logout-btn" title="خروج">
                 <i class="fas fa-sign-out-alt"></i>
