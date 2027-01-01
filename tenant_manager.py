@@ -118,6 +118,7 @@ class TenantManager:
                 "id": admin['id'], 
                 "username": admin['username'], 
                 "full_name": admin['full_name'], 
+                "sub": admin['username'],
                 "role": "superadmin", 
                 "tenant_db_path": self.master_db_path,  # ✅ اصلاح حیاتی: استفاده از مسیر کامل فایل
                 "is_active": True,

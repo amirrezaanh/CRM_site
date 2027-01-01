@@ -10,6 +10,7 @@ import { loadInvoiceNew } from '../pages/6.invoice-new.js';
 import { loadInvoices } from '../pages/7.invoices.js';
 import { loadSettings } from '../pages/9.settings.js';
 import { loadTodayFollowups } from '../pages/4.today-followups.js';
+import { loadTenants } from '../pages/tenants.js';
 
 import { auth } from './auth.js';
 import { setupSettingsTabs, setupUserModal, setupChangePassword, loadUsersTable, setupPermissionsModal } from './components.js';
@@ -78,7 +79,8 @@ var pageHandlers = {
     'invoice-new': loadInvoiceNew,
     'invoices': loadInvoices,
     'sms': loadSms,
-    'settings': loadSettings
+    'settings': loadSettings,
+    'tenants': loadTenants
 };
 
 var pageFileNames = {
@@ -90,7 +92,8 @@ var pageFileNames = {
     'invoice-new': '6.invoice-new',
     'invoices': '7.invoices',
     'sms': '8.sms',
-    'settings': '9.settings'
+    'settings': '9.settings',
+    'tenants': 'tenants'
 };
 
 var protectedModals = ['calNoteModal', 'calDetailModal', 'reminderModal'];

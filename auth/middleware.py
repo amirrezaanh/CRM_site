@@ -61,7 +61,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
                                 headers={'WWW-Authenticate': 'Bearer'})
 
         payload = decode_token(auth_header[7:])
-        if not payload or payload.get('type') != 'access' or not payload.get('sub'):
+        if not payload or payload.get('type') != 'access':
+            return JSONResponse(status_code=401, content={'detail': 'توکن نامعتبر یا منقضی شده'},
+                                headers={'WWW-Authenticate': 'Bearer'})
+
+        # ✅ اضافه کردن این بلوک برای عبور سوپر ادمین از بررسی دیتابیس معمولی
+        if payload.get('role') == 'superadmin':
+            request.state.user = payload
+            return await call_next(request)
+
+        # برای کاربران عادی، بررسی sub و دیتابیس
+        if not payload.get('sub'):
             return JSONResponse(status_code=401, content={'detail': 'توکن نامعتبر یا منقضی شده'},
                                 headers={'WWW-Authenticate': 'Bearer'})
 

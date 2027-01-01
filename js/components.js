@@ -7,93 +7,46 @@ import { auth } from './auth.js';
 export function renderSidebar(container) {
     container.innerHTML = `
         <div class="sidebar-header">
-            <div class="logo-icon">
-                <i class="fas fa-chart-line"></i>
-            </div>
+            <div class="logo-icon"><i class="fas fa-chart-line"></i></div>
             <div class="logo-text">
                 <span class="logo-title">CRM</span>
                 <span class="logo-version">سامانه ارتباط با مشتریان</span>
             </div>
         </div>
-
         <div class="sidebar-date">
             <i class="fas fa-calendar-alt"></i>
-            <span id="dateText">پنجشنبه ۴ تیر</span>
+            <span id="dateText">در حال بارگذاری...</span>
         </div>
-
         <nav class="sidebar-nav">
             <ul>
-                <li class="active" data-page="dashboard">
-                    <a href="#">
-                        <i class="fas fa-chart-pie"></i>
-                        <span>داشبورد</span>
-                    </a>
+                <li class="active" data-page="dashboard"><a href="#"><i class="fas fa-chart-pie"></i><span>داشبورد</span></a></li>
+                <li data-page="customers"><a href="#"><i class="fas fa-user-group"></i><span>لیدها و مشتریان</span></a></li>
+                <li data-page="sales-funnel"><a href="#"><i class="fas fa-funnel-dollar"></i><span>قیف فروش</span></a></li>
+                <li data-page="today-followups"><a href="#"><i class="fas fa-clock"></i><span>پیگیری‌های امروز</span></a></li>
+                <li data-page="calendar"><a href="#"><i class="fas fa-calendar-days"></i><span>تقویم بصری</span></a></li>
+                <li data-page="invoice-new"><a href="#"><i class="fas fa-file-invoice"></i><span>فاکتور فروش</span></a></li>
+                <li data-page="invoices"><a href="#"><i class="fas fa-receipt"></i><span>فاکتورها</span></a></li>
+                <li data-page="sms"><a href="#"><i class="fas fa-sms"></i><span>پیامک‌ها</span></a></li>
+                
+                <!-- ✅ منوی مخصوص سوپر ادمین (به طور پیش‌فرض مخفی است) -->
+                <li data-page="tenants" data-role="superadmin" style="display: none;">
+                    <a href="#"><i class="fas fa-server"></i><span>مدیریت مجموعه‌ها</span></a>
                 </li>
-                <li data-page="customers">
-                    <a href="#">
-                        <i class="fas fa-user-group"></i>
-                        <span>لیدها و مشتریان</span>
-                    </a>
-                </li>
-                <li data-page="sales-funnel">
-                    <a href="#">
-                        <i class="fas fa-funnel-dollar"></i>
-                        <span>قیف فروش</span>
-                    </a>
-                </li>
-                <li data-page="today-followups">
-                    <a href="#">
-                        <i class="fas fa-clock"></i>
-                        <span>پیگیری‌های امروز</span>
-                    </a>
-                </li>
-                <li data-page="calendar">
-                    <a href="#">
-                        <i class="fas fa-calendar-days"></i>
-                        <span>تقویم بصری</span>
-                    </a>
-                </li>
-                <li data-page="invoice-new">
-                    <a href="#">
-                        <i class="fas fa-file-invoice"></i>
-                        <span>فاکتور فروش</span>
-                    </a>
-                </li>
-                <li data-page="invoices">
-                    <a href="#">
-                        <i class="fas fa-receipt"></i>
-                        <span>فاکتورها</span>
-                    </a>
-                </li>
-                <li data-page="sms">
-                    <a href="#">
-                        <i class="fas fa-sms"></i>
-                        <span>پیامک‌ها</span>
-                    </a>
-                </li>
-                <li data-page="settings">
-                    <a href="#">
-                        <i class="fas fa-gear"></i>
-                        <span>حساب و تنظیمات</span>
-                    </a>
-                </li>
+                
+                <li data-page="settings"><a href="#"><i class="fas fa-gear"></i><span>حساب و تنظیمات</span></a></li>
             </ul>
         </nav>
-
         <div class="sidebar-footer">
             <div class="user-info">
-                <div class="user-avatar">
-                    <i class="fas fa-user"></i>
-                </div>
+                <div class="user-avatar"><i class="fas fa-user"></i></div>
                 <div class="user-details">
-                    <span class="user-name">امیررضا آناهید</span>
-                    <span class="user-role">مدیر کل</span>
+                    <!-- ✅ اضافه کردن ID برای به‌روزرسانی داینامیک -->
+                    <span class="user-name" id="currentUserName">کاربر مهمان</span>
+                    <span class="user-role" id="currentUserRole">---</span>
                 </div>
             </div>
         </div>
     `;
-
-    // تنظیم تاریخ شمسی
     updatePersianDate();
 }
 
