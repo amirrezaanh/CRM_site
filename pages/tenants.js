@@ -16,6 +16,7 @@ export async function loadTenants(container) {
     await fetchTenants();
     setupAddModal();
     setupEditModal();
+    setupTenantUserModals();
 }
 
 // ============================================
@@ -373,57 +374,71 @@ window.editTenantUser = (userId) => {
     modal.style.display = 'flex';
 };
 
-document.getElementById('editTenantUserForm').onsubmit = async (e) => {
-    e.preventDefault();
+function setupTenantUserModals() {
+    const editForm = document.getElementById('editTenantUserForm');
+    const closeUsersBtn = document.getElementById('closeTenantUsers');
+    const closeEditBtn = document.getElementById('closeEditTenantUser');
+    const cancelEditBtn = document.getElementById('cancelEditTenantUser');
 
-    const userId = document.getElementById('tenantUserId').value;
-    const username = document.getElementById('tenantUserUsername').value.trim();
-    const fullName = document.getElementById('tenantUserFullName').value.trim();
-    const password = document.getElementById('tenantUserPassword').value;
+    if (!editForm) {
+        console.error('فرم editTenantUserForm در صفحه پیدا نشد.');
+        return;
+    }
 
-    const payload = {
-        username,
-        full_name: fullName,
-        password
+    editForm.onsubmit = async (e) => {
+        e.preventDefault();
+
+        const userId = document.getElementById('tenantUserId').value;
+        const username = document.getElementById('tenantUserUsername').value.trim();
+        const fullName = document.getElementById('tenantUserFullName').value.trim();
+        const password = document.getElementById('tenantUserPassword').value;
+
+        try {
+            const response = await fetch(
+                `/api/superadmin/tenants/${selectedTenantId}/users/${userId}`,
+                {
+                    method: 'PUT',
+                    headers: auth.getHeaders(),
+                    body: JSON.stringify({
+                        username,
+                        full_name: fullName,
+                        password
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.detail || 'خطا در ویرایش کاربر');
+            }
+
+            toast.success('اطلاعات کاربر با موفقیت تغییر کرد');
+
+            closeTenantUserModal('editTenantUserModal');
+            await window.openTenantUsers(selectedTenantId);
+
+        } catch (error) {
+            toast.error(error.message);
+        }
     };
 
-    try {
-        const response = await fetch(
-            `/api/superadmin/tenants/${selectedTenantId}/users/${userId}`,
-            {
-                method: 'PUT',
-                headers: auth.getHeaders(),
-                body: JSON.stringify(payload)
-            }
-        );
-
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({}));
-            throw new Error(err.detail || 'خطا در ویرایش کاربر');
-        }
-
-        toast.success('اطلاعات کاربر با موفقیت تغییر کرد');
-
-        document.getElementById('editTenantUserModal').style.display = 'none';
-
-        await window.openTenantUsers(selectedTenantId);
-
-    } catch (error) {
-        toast.error(error.message);
+    if (closeUsersBtn) {
+        closeUsersBtn.onclick = () => closeTenantUserModal('tenantUsersModal');
     }
-};
+
+    if (closeEditBtn) {
+        closeEditBtn.onclick = () => closeTenantUserModal('editTenantUserModal');
+    }
+
+    if (cancelEditBtn) {
+        cancelEditBtn.onclick = () => closeTenantUserModal('editTenantUserModal');
+    }
+}
 
 function closeTenantUserModal(id) {
     const modal = document.getElementById(id);
+    if (!modal) return;
+
     modal.classList.remove('active');
     modal.style.display = 'none';
 }
-
-document.getElementById('closeTenantUsers').onclick = () =>
-    closeTenantUserModal('tenantUsersModal');
-
-document.getElementById('closeEditTenantUser').onclick = () =>
-    closeTenantUserModal('editTenantUserModal');
-
-document.getElementById('cancelEditTenantUser').onclick = () =>
-    closeTenantUserModal('editTenantUserModal');
