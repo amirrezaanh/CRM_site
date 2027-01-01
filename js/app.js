@@ -8,7 +8,8 @@ import {
     renderHeader, 
     updateHeaderTitle, 
     setupReminderTabs,
-    updateUserInfo,
+    updateUserInfo,          // ✅ حالا این تابع وجود دارد
+    setupMenuByRole,         // ✅ این هم اضافه شد
     setupSettingsTabs,
     setupUserModal,
     setupChangePassword,

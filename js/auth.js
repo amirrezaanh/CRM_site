@@ -73,6 +73,7 @@ class Auth {
         }
 
         try {
+            // استفاده از originalFetch یا fetch معمولی (چون در api.js استثنا قائل شدیم، ایمن است)
             const response = await fetch('/api/auth/refresh', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -81,13 +82,13 @@ class Auth {
 
             if (!response.ok) {
                 this.clearTokens();
-                return false;
+                return false; // ✅ این خط باعث می‌شود حلقه متوقف شود
             }
 
             const data = await response.json();
-            const storage = localStorage.getItem(AUTH_TOKEN_KEY) ? localStorage : sessionStorage;
+            const storage = localStorage.getItem('crm_access_token') ? localStorage : sessionStorage;
             this.accessToken = data.access_token;
-            storage.setItem(AUTH_TOKEN_KEY, data.access_token);
+            storage.setItem('crm_access_token', data.access_token);
             
             return true;
         } catch (error) {

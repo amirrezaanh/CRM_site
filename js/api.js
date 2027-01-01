@@ -2,35 +2,44 @@
 const API_BASE = '/api';
 import { auth } from './auth.js';
 
+// js/api.js
+
+// ذخیره تابع fetch اصلی مرورگر
 const originalFetch = window.fetch;
 
 window.fetch = async function(url, options = {}) {
-    // اگر درخواست به API باشد و توکن وجود داشته باشد
-    if (url.startsWith('/api/') && auth.accessToken) {
-        options.headers = options.headers || {};
-        options.headers['Authorization'] = `Bearer ${auth.accessToken}`;
+    // افزودن توکن به هدر درخواست (اگر وجود داشته باشد)
+    if (auth.accessToken) {
+        options.headers = {
+            ...options.headers,
+            'Authorization': `Bearer ${auth.accessToken}`
+        };
     }
-    
+
     try {
-        const response = await originalFetch(url, options);
-        
-        // اگر توکن منقضی شده باشد
-        if (response.status === 401 && url.startsWith('/api/') && auth.accessToken) {
-            // تلاش برای رفرش توکن
+        let response = await originalFetch(url, options);
+
+        // ✅ اصلاح حیاتی: اگر خطای 401 بود، اما درخواست خودش رفرش توکن یا لاگین بود، دوباره تلاش نکن!
+        if (response.status === 401 && !url.includes('/api/auth/refresh') && !url.includes('/api/auth/login')) {
+            
+            // تلاش برای دریافت توکن جدید
             const refreshed = await auth.refreshAccessToken();
+            
             if (refreshed) {
-                // دوباره درخواست با توکن جدید
-                options.headers = options.headers || {};
-                options.headers['Authorization'] = `Bearer ${auth.accessToken}`;
-                return await originalFetch(url, options);
+                // اگر موفق شد، هدر را با توکن جدید به‌روز کن و درخواست را دوباره ارسال کن
+                options.headers = {
+                    ...options.headers,
+                    'Authorization': `Bearer ${auth.accessToken}`
+                };
+                return originalFetch(url, options);
             } else {
-                // اگر رفرش نشد، به لاگین هدایت کن
-                if (!window.location.pathname.includes('/login')) {
-                    window.location.href = '/login';
-                }
+                // اگر رفرش هم ناموفق بود، کاربر را به لاگین بفرست
+                auth.clearTokens();
+                window.location.href = '/login';
+                throw new Error('Session expired');
             }
         }
-        
+
         return response;
     } catch (error) {
         console.error('❌ خطا در درخواست:', error);

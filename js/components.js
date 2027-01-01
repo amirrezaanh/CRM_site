@@ -2633,3 +2633,45 @@ export function setupDeleteUserModal() {
         });
     }
 }
+
+// ============================================
+// ✅ توابع تکمیلی مورد نیاز app.js
+// ============================================
+
+export function updateUserInfo() {
+    const user = auth.user;
+    if (!user) return;
+    
+    const userNameEl = document.getElementById('currentUserName');
+    const userRoleEl = document.getElementById('currentUserRole');
+    
+    if (userNameEl) {
+        userNameEl.textContent = user.full_name || user.username;
+    }
+    if (userRoleEl) {
+        const roleMap = { 
+            'superadmin': 'سوپر ادمین', 
+            'admin': 'مدیر کل', 
+            'manager': 'مدیر', 
+            'marketer': 'بازاریاب' 
+        };
+        userRoleEl.textContent = roleMap[user.role] || user.role;
+    }
+}
+
+export function setupMenuByRole() {
+    const user = auth.user;
+    if (!user) return;
+
+    // مخفی کردن آیتم‌های مخصوص سوپر ادمین برای کاربران عادی
+    if (user.role !== 'superadmin') {
+        const superadminItems = document.querySelectorAll('[data-role="superadmin"]');
+        superadminItems.forEach(el => el.style.display = 'none');
+    }
+    
+    // مخفی کردن آیتم‌های مخصوص مدیر کل برای بازاریاب‌ها
+    if (user.role !== 'admin' && user.role !== 'superadmin') {
+        const adminItems = document.querySelectorAll('[data-role="admin"]');
+        adminItems.forEach(el => el.style.display = 'none');
+    }
+}
