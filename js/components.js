@@ -1670,10 +1670,106 @@ export function setupSettingsTabs() {
 // ============================================
 
 export function setupChangePassword() {
-    const form = document.getElementById('changePasswordForm');
-    if (!form) return;
+    const profileForm = document.getElementById('profileForm');
+    const passwordForm = document.getElementById('changePasswordForm');
+    const imageInput = document.getElementById('profileImageInput');
+    const imagePreview = document.getElementById('profileImagePreview');
+    let selectedProfileImage = null;
 
-    form.addEventListener('submit', async function(e) {
+    // دریافت اطلاعات فعلی حساب
+    if (profileForm) {
+        fetch('/api/auth/me', { headers: auth.getHeaders() })
+            .then(response => {
+                if (!response.ok) throw new Error('دریافت اطلاعات حساب ناموفق بود');
+                return response.json();
+            })
+            .then(user => {
+                const nameInput = document.getElementById('profileFullName');
+                if (nameInput) nameInput.value = user.full_name || '';
+                if (imagePreview && user.profile_image) imagePreview.src = user.profile_image;
+                selectedProfileImage = user.profile_image || null;
+            })
+            .catch(error => console.error('خطا در دریافت پروفایل:', error));
+    }
+
+    // انتخاب و فشرده‌سازی تصویر پیش از ارسال
+    if (imageInput) {
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files?.[0];
+            if (!file) return;
+
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                toast.warning('فقط تصاویر JPG، PNG یا WEBP مجاز هستند');
+                imageInput.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                const source = new Image();
+                source.onload = () => {
+                    const maxSide = 512;
+                    const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(source.width * scale));
+                    canvas.height = Math.max(1, Math.round(source.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+                    selectedProfileImage = canvas.toDataURL('image/jpeg', 0.82);
+                    if (imagePreview) imagePreview.src = selectedProfileImage;
+                };
+                source.onerror = () => toast.error('خواندن تصویر انتخاب‌شده ناموفق بود');
+                source.src = reader.result;
+            };
+            reader.onerror = () => toast.error('خواندن فایل تصویر ناموفق بود');
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (profileForm) {
+        profileForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = document.getElementById('profileFullName').value.trim();
+            if (!fullName) {
+                toast.warning('نام و نام خانوادگی را وارد کنید');
+                return;
+            }
+
+            const saveButton = document.getElementById('saveProfileBtn');
+            if (saveButton) saveButton.disabled = true;
+
+            try {
+                const response = await fetch('/api/auth/profile', {
+                    method: 'PUT',
+                    headers: auth.getHeaders(),
+                    body: JSON.stringify({
+                        full_name: fullName,
+                        profile_image: selectedProfileImage
+                    })
+                });
+
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.detail || 'ذخیره اطلاعات حساب ناموفق بود');
+
+                if (auth.user) {
+                    auth.user.full_name = fullName;
+                    auth.user.profile_image = selectedProfileImage;
+                    const remember = localStorage.getItem('crm_access_token') !== null;
+                    auth.saveUser(auth.user, remember);
+                }
+
+                toast.success('اطلاعات حساب با موفقیت ذخیره شد');
+            } catch (error) {
+                toast.error('خطا: ' + error.message);
+            } finally {
+                if (saveButton) saveButton.disabled = false;
+            }
+        });
+    }
+
+    if (!passwordForm) return;
+
+    passwordForm.addEventListener('submit', async function(e) {
         e.preventDefault();
 
         const current = document.getElementById('currentPassword').value;
@@ -1684,12 +1780,10 @@ export function setupChangePassword() {
             toast.warning('همه فیلدها را پر کنید');
             return;
         }
-
         if (newPass.length < 6) {
             toast.warning('رمز عبور جدید باید حداقل ۶ کاراکتر باشد');
             return;
         }
-
         if (newPass !== confirm) {
             toast.warning('رمز عبور جدید و تکرار آن مطابقت ندارند');
             return;
@@ -1699,20 +1793,16 @@ export function setupChangePassword() {
             const response = await fetch('/api/auth/change-password', {
                 method: 'POST',
                 headers: auth.getHeaders(),
-                body: JSON.stringify({
-                    current_password: current,
-                    new_password: newPass
-                })
+                body: JSON.stringify({ current_password: current, new_password: newPass })
             });
 
             if (!response.ok) {
-                const error = await response.json();
+                const error = await response.json().catch(() => ({}));
                 throw new Error(error.detail || 'خطا در تغییر رمز عبور');
             }
 
             toast.success('رمز عبور با موفقیت تغییر کرد');
-            form.reset();
-
+            passwordForm.reset();
         } catch (error) {
             toast.error('خطا: ' + error.message);
         }
