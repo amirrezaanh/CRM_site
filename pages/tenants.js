@@ -75,8 +75,16 @@ function setupModalEvents() {
     const form = document.getElementById('addTenantForm');
     if (!modal || !btnAdd || !form) return;
 
-    const openModal = () => modal.style.display = 'flex';
-    const closeModal = () => { modal.style.display = 'none'; form.reset(); };
+    // ✅ اصلاح: استفاده از کلاس active به جای display: flex
+    const openModal = () => {
+        modal.classList.add('active');
+        modal.style.display = 'flex';
+    };
+    const closeModal = () => {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+        form.reset();
+    };
 
     btnAdd.onclick = openModal;
     btnClose.onclick = closeModal;
@@ -98,7 +106,8 @@ function setupModalEvents() {
                     name: fd.get('name'),
                     slug: fd.get('slug'),
                     admin_username: fd.get('admin_username'),
-                    admin_password: fd.get('admin_password')
+                    admin_password: fd.get('admin_password'),
+                    admin_full_name: fd.get('admin_full_name') || fd.get('admin_username')
                 })
             });
             if (!response.ok) {

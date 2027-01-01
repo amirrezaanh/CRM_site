@@ -1,153 +1,133 @@
-// pages/tenants.js
-'use strict';
+# tenant_manager.py
+import os
+import sqlite3
+import secrets
+import hashlib
+import jdatetime
+from typing import Dict, Any, Optional, List
 
-import { auth } from '../js/auth.js';
-import { toast } from '../js/components.js';
+class TenantManager:
+    def __init__(self):
+        self.master_db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "master.db")
+        self._init_master_db()
 
-let tenantsData = [];
-
-export async function loadTenants(container) {
-    await fetchTenants();
-    setupModalEvents();
-}
-
-async function fetchTenants() {
-    const tbody = document.getElementById('tenantsTableBody');
-    if (!tbody) return;
-    
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#6C7293;"><i class="fas fa-spinner fa-spin" style="color:#6366F1;"></i> در حال بارگذاری...</td></tr>';
-    
-    try {
-        const response = await fetch('/api/superadmin/tenants', { 
-            headers: auth.getHeaders() 
-        });
+    def _init_master_db(self):
+        conn = sqlite3.connect(self.master_db_path)
+        cursor = conn.cursor()
         
-        if (!response.ok) throw new Error('خطا در دریافت لیست مجموعه‌ها');
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS tenants (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                slug TEXT UNIQUE NOT NULL,
+                db_path TEXT NOT NULL,
+                status TEXT DEFAULT 'active',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
         
-        tenantsData = await response.json();
-        updateStats();
-        renderTable();
-    } catch (error) {
-        console.error(error);
-        toast.error(error.message);
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#F44336;"><i class="fas fa-exclamation-triangle"></i> خطا در بارگذاری داده‌ها</td></tr>';
-    }
-}
-
-const toFa = (n) => (n || 0).toLocaleString('fa-IR');
-
-function updateStats() {
-    const total = tenantsData.length;
-    const active = tenantsData.filter(t => t.is_active).length;
-    
-    const set = (id, v) => { 
-        const el = document.getElementById(id); 
-        if (el) el.textContent = toFa(v); 
-    };
-    
-    set('statTotal', total);
-    set('statActive', active);
-    set('statInactive', total - active);
-    set('tenantsCount', total);
-}
-
-function renderTable() {
-    const tbody = document.getElementById('tenantsTableBody');
-    if (!tbody) return;
-    
-    if (tenantsData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:#6C7293;"><i class="fas fa-folder-open" style="font-size:28px;display:block;margin-bottom:10px;color:#4A4D6A;"></i>هیچ مجموعه‌ای ثبت نشده است.</td></tr>';
-        return;
-    }
-    
-    tbody.innerHTML = tenantsData.map(t => {
-        const badge = t.is_active
-            ? '<span class="status-badge won">فعال</span>'
-            : '<span class="status-badge lost">غیرفعال</span>';
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS super_admins (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password TEXT NOT NULL,
+                full_name TEXT
+            )
+        ''')
         
-        return `
-        <tr>
-            <td style="color:#6366F1;font-weight:700;">${t.id}</td>
-            <td style="color:#FFFFFF;font-weight:600;text-align:right;">${t.name}</td>
-            <td><code style="background:#1A1D2E;color:#A0A5D0;padding:3px 10px;border-radius:8px;font-size:12px;">${t.slug}</code></td>
-            <td style="font-size:12px;color:#6C7293;">${t.db_path || '-'}</td>
-            <td>${badge}</td>
-            <td>
-                <div class="action-buttons">
-                    <button class="action-btn" title="ویرایش"><i class="fas fa-edit"></i></button>
-                    <button class="action-btn" title="حذف" style="color:#F44336;border-color:rgba(244,67,54,.2);"><i class="fas fa-trash"></i></button>
-                </div>
-            </td>
-        </tr>`;
-    }).join('');
-}
+        cursor.execute("SELECT id FROM super_admins WHERE username = 'superadmin'")
+        if not cursor.fetchone():
+            hashed = hashlib.sha256('super123'.encode()).hexdigest()
+            cursor.execute("INSERT INTO super_admins (username, password, full_name) VALUES (?, ?, ?)", 
+                           ('superadmin', hashed, 'مدیر کل سیستم'))
+        conn.commit()
+        conn.close()
 
-function setupModalEvents() {
-    const modal = document.getElementById('addTenantModal');
-    const btnAdd = document.getElementById('btnAddTenant');
-    const btnClose = document.getElementById('closeTenantModal');
-    const btnCancel = document.getElementById('cancelTenantBtn');
-    const form = document.getElementById('addTenantForm');
-    
-    if (!modal || !btnAdd || !form) return;
-
-    // ✅ اصلاح کلیدی: استفاده از کلاس active برای نمایش مودال
-    const openModal = () => {
-        modal.classList.add('active');
-        modal.style.display = 'flex';
-    };
-    
-    const closeModal = () => {
-        modal.classList.remove('active');
-        modal.style.display = 'none';
-        form.reset();
-    };
-
-    btnAdd.onclick = openModal;
-    btnClose.onclick = closeModal;
-    btnCancel.onclick = closeModal;
-    modal.onclick = (e) => { 
-        if (e.target === modal) closeModal(); 
-    };
-
-    form.onsubmit = async (e) => {
-        e.preventDefault();
+    def create_tenant(self, name: str, slug: str, admin_username: str, admin_password: str, admin_full_name: str) -> Dict[str, Any]:
+        conn = sqlite3.connect(self.master_db_path)
+        cursor = conn.cursor()
         
-        const submitBtn = form.querySelector('button[type="submit"]');
-        const originalText = submitBtn.innerHTML;
-        
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ثبت...';
-        
-        const fd = new FormData(form);
-        
-        try {
-            const response = await fetch('/api/superadmin/tenants', {
-                method: 'POST',
-                headers: auth.getHeaders(),
-                body: JSON.stringify({
-                    name: fd.get('name'),
-                    slug: fd.get('slug'),
-                    admin_username: fd.get('admin_username'),
-                    admin_password: fd.get('admin_password'),
-                    admin_full_name: fd.get('admin_username')
-                })
-            });
+        cursor.execute("SELECT id FROM tenants WHERE slug = ?", (slug.strip().lower(),))
+        if cursor.fetchone():
+            conn.close()
+            return {"success": False, "message": "این نامک (slug) قبلاً ثبت شده است."}
             
-            if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.detail || 'خطا در ثبت مجموعه');
+        db_filename = f"tenant_{slug.strip().lower()}_{secrets.token_hex(4)}.db"
+        tenants_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tenants_db")
+        os.makedirs(tenants_dir, exist_ok=True)
+        db_path = os.path.join(tenants_dir, db_filename)
+        
+        # ساخت دیتابیس اختصاصی و جداول آن
+        self._setup_tenant_db(db_path, admin_username, admin_password, admin_full_name)
+        
+        cursor.execute('INSERT INTO tenants (name, slug, db_path) VALUES (?, ?, ?)', 
+                       (name.strip(), slug.strip().lower(), db_path))
+        conn.commit()
+        conn.close()
+        
+        return {"success": True, "message": f"مجموعه '{name}' با دیتابیس اختصاصی ایجاد شد."}
+
+    def _setup_tenant_db(self, db_path: str, admin_username: str, admin_password: str, admin_full_name: str):
+        from database import init_tenant_schema # این تابع را در مرحله ۲ می‌سازیم
+        
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+        
+        init_tenant_schema(cursor)
+        
+        hashed_password = hashlib.sha256(admin_password.encode()).hexdigest()
+        now = str(jdatetime.datetime.now())
+        cursor.execute('''
+            INSERT INTO users (username, password, full_name, role, is_active, created_at, updated_at)
+            VALUES (?, ?, ?, 'admin', 1, ?, ?)
+        ''', (admin_username, hashed_password, admin_full_name, now, now))
+        
+        conn.commit()
+        conn.close()
+
+    def get_tenant_by_slug(self, slug: str) -> Optional[Dict]:
+        conn = sqlite3.connect(self.master_db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tenants WHERE slug = ? AND status = 'active'", (slug.strip().lower(),))
+        tenant = cursor.fetchone()
+        conn.close()
+        return dict(tenant) if tenant else None
+
+    def get_all_tenants(self) -> List[Dict]:
+        conn = sqlite3.connect(self.master_db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tenants ORDER BY id DESC")
+        tenants = cursor.fetchall()
+        conn.close()
+        return [dict(t) for t in tenants]
+
+    def authenticate_superadmin(self, username: str, password: str) -> Optional[Dict]:
+        conn = sqlite3.connect(self.master_db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        hashed = hashlib.sha256(password.encode()).hexdigest()
+        cursor.execute("SELECT id, username, full_name FROM super_admins WHERE username = ? AND password = ?", (username, hashed))
+        admin = cursor.fetchone()
+        conn.close()
+        
+        if admin:
+            now_str = str(jdatetime.datetime.now())
+            return {
+                "id": admin['id'], 
+                "username": admin['username'], 
+                "full_name": admin['full_name'], 
+                "sub": admin['username'],
+                "role": "superadmin", 
+                "tenant_db_path": self.master_db_path,  # ✅ اصلاح حیاتی: استفاده از مسیر کامل فایل
+                "is_active": True,
+                "created_at": now_str,
+                "updated_at": now_str,
+                "last_login": None,
+                "permissions": [],
+                "parent_id": None
             }
-            
-            toast.success('مجموعه جدید با موفقیت ایجاد شد');
-            closeModal();
-            await fetchTenants();
-            
-        } catch (error) {
-            toast.error(error.message);
-        } finally {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalText;
-        }
-    };
-}
+        return None
+
+tenant_manager = TenantManager()
