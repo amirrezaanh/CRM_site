@@ -158,7 +158,7 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
         last_login=current_user.get('last_login'),
         created_at=current_user['created_at'],
         updated_at=current_user['updated_at'],
-        permissions=current_user.get('permissions', []),
+        permissions=parse_permissions(current_user.get('permissions')),
         parent_id=current_user.get('parent_id')
     )
 
