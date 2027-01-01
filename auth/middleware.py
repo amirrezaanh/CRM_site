@@ -75,7 +75,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return JSONResponse(status_code=401, content={'detail': 'توکن نامعتبر یا منقضی شده'},
                                 headers={'WWW-Authenticate': 'Bearer'})
 
-        conn = get_connection()
+        # ✅ اصلاح: استفاده از tenant_db_path برای اتصال به دیتابیس صحیح
+        tenant_db_path = payload.get('tenant_db_path')
+        if not tenant_db_path:
+            return JSONResponse(status_code=401, content={'detail': 'مسیر دیتابیس tenant در توکن یافت نشد'},
+                                headers={'WWW-Authenticate': 'Bearer'})
+
+        conn = get_connection(db_path=tenant_db_path)
         cursor = conn.cursor()
         cursor.execute(
             "SELECT id, username, full_name, role, is_active, permissions FROM users WHERE username = ?",
