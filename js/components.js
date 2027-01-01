@@ -38,7 +38,9 @@ export function renderSidebar(container) {
         </nav>
         <div class="sidebar-footer">
             <div class="user-info">
-                <div class="user-avatar"><i class="fas fa-user"></i></div>
+                <div class="user-avatar" id="currentUserAvatar">
+                    <i class="fas fa-user"></i>
+                </div>
                 <div class="user-details">
                     <!-- ✅ اضافه کردن ID برای به‌روزرسانی داینامیک -->
                     <span class="user-name" id="currentUserName">کاربر مهمان</span>
@@ -1799,6 +1801,8 @@ export function setupChangePassword() {
                     auth.user.profile_image = selectedProfileImage;
                 }
 
+                updateUserInfo();
+
                 toast.success('اطلاعات حساب با موفقیت ذخیره شد');
 
             } catch (error) {
@@ -2739,21 +2743,49 @@ export function setupDeleteUserModal() {
 export function updateUserInfo() {
     const user = auth.user;
     if (!user) return;
-    
+
     const userNameEl = document.getElementById('currentUserName');
     const userRoleEl = document.getElementById('currentUserRole');
-    
+    const userAvatarEl = document.getElementById('currentUserAvatar');
+
+    // نمایش نام کاربر
     if (userNameEl) {
         userNameEl.textContent = user.full_name || user.username;
     }
+
+    // نمایش نقش کاربر
     if (userRoleEl) {
-        const roleMap = { 
-            'superadmin': 'سوپر ادمین', 
-            'admin': 'مدیر کل', 
-            'manager': 'مدیر', 
-            'marketer': 'بازاریاب' 
+        const roleMap = {
+            'superadmin': 'سوپر ادمین',
+            'admin': 'مدیر کل',
+            'manager': 'مدیر',
+            'marketer': 'بازاریاب'
         };
+
         userRoleEl.textContent = roleMap[user.role] || user.role;
+    }
+
+    // نمایش تصویر پروفایل
+    if (userAvatarEl) {
+        if (user.profile_image) {
+            userAvatarEl.innerHTML = '';
+
+            const img = document.createElement('img');
+            img.src = user.profile_image;
+            img.alt = 'تصویر پروفایل';
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'cover';
+            img.style.borderRadius = '50%';
+
+            img.onerror = () => {
+                userAvatarEl.innerHTML = '<i class="fas fa-user"></i>';
+            };
+
+            userAvatarEl.appendChild(img);
+        } else {
+            userAvatarEl.innerHTML = '<i class="fas fa-user"></i>';
+        }
     }
 }
 
