@@ -141,20 +141,27 @@ async def refresh_token(request: RefreshTokenRequest):
 
 @router.post('/logout')
 async def logout(current_user: Dict = Depends(get_current_user), req: Request = None):
-    ip = req.client.host if req else "Unknown"
-    log_activity(current_user['id'], current_user['full_name'], current_user['role'], "خروج از سیستم", f"خروج از حساب کاربری از IP: {ip}", ip)
+    ip = req.client.host if req and req.client else "Unknown"
+
+    log_activity(
+        current_user['id'],
+        current_user['full_name'],
+        current_user['role'],
+        "خروج از سیستم",
+        f"خروج از حساب کاربری از IP: {ip}",
+        ip
+    )
+
     return {"message": "با موفقیت خارج شدید"}
 
 
 @router.get('/me', response_model=UserResponse)
 async def get_me(current_user: Dict = Depends(get_current_user)):
-
     profile_image = None
     tenant_db_path = current_user.get('tenant_db_path')
 
     if tenant_db_path:
         conn = get_connection(db_path=tenant_db_path)
-
         try:
             cursor = conn.cursor()
 
@@ -162,8 +169,7 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
                 CREATE TABLE IF NOT EXISTS user_profiles (
                     user_id INTEGER PRIMARY KEY,
                     profile_image TEXT,
-                    FOREIGN KEY (user_id)
-                    REFERENCES users(id) ON DELETE CASCADE
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 )
             """)
 
@@ -173,7 +179,6 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
             )
 
             profile = cursor.fetchone()
-
             if profile:
                 profile_image = profile['profile_image']
 
@@ -201,7 +206,6 @@ async def update_profile(
     current_user: Dict = Depends(get_current_user),
     req: Request = None
 ):
-
     full_name = str(data.get('full_name') or '').strip()
     profile_image = data.get('profile_image')
 
@@ -212,14 +216,16 @@ async def update_profile(
         )
 
     if profile_image is not None:
-
         valid_formats = (
             'data:image/jpeg;base64,',
             'data:image/png;base64,',
             'data:image/webp;base64,'
         )
 
-        if not isinstance(profile_image, str) or not profile_image.startswith(valid_formats):
+        if (
+            not isinstance(profile_image, str)
+            or not profile_image.startswith(valid_formats)
+        ):
             raise HTTPException(
                 status_code=400,
                 detail="فرمت تصویر معتبر نیست"
@@ -248,8 +254,7 @@ async def update_profile(
             CREATE TABLE IF NOT EXISTS user_profiles (
                 user_id INTEGER PRIMARY KEY,
                 profile_image TEXT,
-                FOREIGN KEY (user_id)
-                REFERENCES users(id) ON DELETE CASCADE
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             )
         """)
 
@@ -264,7 +269,6 @@ async def update_profile(
         ))
 
         if profile_image is not None:
-
             cursor.execute("""
                 INSERT INTO user_profiles (user_id, profile_image)
                 VALUES (?, ?)
