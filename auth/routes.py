@@ -148,7 +148,38 @@ async def logout(current_user: Dict = Depends(get_current_user), req: Request = 
 
 @router.get('/me', response_model=UserResponse)
 async def get_me(current_user: Dict = Depends(get_current_user)):
-    """دریافت اطلاعات کاربر جاری"""
+
+    profile_image = None
+    tenant_db_path = current_user.get('tenant_db_path')
+
+    if tenant_db_path:
+        conn = get_connection(db_path=tenant_db_path)
+
+        try:
+            cursor = conn.cursor()
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_profiles (
+                    user_id INTEGER PRIMARY KEY,
+                    profile_image TEXT,
+                    FOREIGN KEY (user_id)
+                    REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+
+            cursor.execute(
+                "SELECT profile_image FROM user_profiles WHERE user_id = ?",
+                (current_user['id'],)
+            )
+
+            profile = cursor.fetchone()
+
+            if profile:
+                profile_image = profile['profile_image']
+
+        finally:
+            conn.close()
+
     return UserResponse(
         id=current_user['id'],
         username=current_user['username'],
@@ -159,8 +190,116 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
         created_at=current_user['created_at'],
         updated_at=current_user['updated_at'],
         permissions=parse_permissions(current_user.get('permissions')),
-        parent_id=current_user.get('parent_id')
+        parent_id=current_user.get('parent_id'),
+        profile_image=profile_image
     )
+
+
+@router.put('/profile')
+async def update_profile(
+    data: Dict[str, Any],
+    current_user: Dict = Depends(get_current_user),
+    req: Request = None
+):
+
+    full_name = str(data.get('full_name') or '').strip()
+    profile_image = data.get('profile_image')
+
+    if not full_name:
+        raise HTTPException(
+            status_code=400,
+            detail="نام و نام خانوادگی الزامی است"
+        )
+
+    if profile_image is not None:
+
+        valid_formats = (
+            'data:image/jpeg;base64,',
+            'data:image/png;base64,',
+            'data:image/webp;base64,'
+        )
+
+        if not isinstance(profile_image, str) or not profile_image.startswith(valid_formats):
+            raise HTTPException(
+                status_code=400,
+                detail="فرمت تصویر معتبر نیست"
+            )
+
+        if len(profile_image) > 2_800_000:
+            raise HTTPException(
+                status_code=413,
+                detail="حجم تصویر بیش از حد مجاز است"
+            )
+
+    tenant_db_path = current_user.get('tenant_db_path')
+
+    if not tenant_db_path:
+        raise HTTPException(
+            status_code=400,
+            detail="این حساب امکان ویرایش پروفایل را ندارد"
+        )
+
+    conn = get_connection(db_path=tenant_db_path)
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                user_id INTEGER PRIMARY KEY,
+                profile_image TEXT,
+                FOREIGN KEY (user_id)
+                REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+
+        cursor.execute("""
+            UPDATE users
+            SET full_name = ?, updated_at = ?
+            WHERE id = ?
+        """, (
+            full_name,
+            get_current_jalali_datetime(),
+            current_user['id']
+        ))
+
+        if profile_image is not None:
+
+            cursor.execute("""
+                INSERT INTO user_profiles (user_id, profile_image)
+                VALUES (?, ?)
+                ON CONFLICT(user_id)
+                DO UPDATE SET profile_image = excluded.profile_image
+            """, (
+                current_user['id'],
+                profile_image
+            ))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    ip = req.client.host if req and req.client else "Unknown"
+
+    log_activity(
+        current_user['id'],
+        full_name,
+        current_user['role'],
+        "ویرایش حساب",
+        "اطلاعات حساب ویرایش شد",
+        ip
+    )
+
+    return {
+        "message": "اطلاعات حساب با موفقیت ذخیره شد",
+        "full_name": full_name,
+        "profile_image": profile_image
+    }
 
 
 @router.post('/change-password')

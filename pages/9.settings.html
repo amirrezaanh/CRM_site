@@ -31,7 +31,7 @@
             transition: all 0.3s ease;
         ">
             <i class="fas fa-user-cog" style="margin-left: 8px;"></i>
-            تغییر رمز عبور
+            ویرایش حساب
         </button>
     </div>
 
@@ -84,36 +84,140 @@
             </div>
         </div>
 
-        <!-- تب تغییر رمز عبور -->
+        <!-- تب ویرایش حساب -->
         <div class="settings-panel" data-panel="profile" style="display: none;">
-            <div style="max-width: 500px; margin: 0 auto; padding: 20px 0;">
-                <div style="text-align: center; margin-bottom: 30px;">
-                    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, #6366F1, #4F46E5); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 32px; color: #FFFFFF;">
-                        <i class="fas fa-lock"></i>
+
+            <div style="max-width: 620px; margin: 0 auto; padding: 20px 0;">
+
+                <!-- تصویر پروفایل -->
+                <div style="text-align:center;margin-bottom:28px;">
+
+                    <div style="position:relative;width:112px;height:112px;margin:0 auto 14px;">
+
+                        <img
+                            id="profileImagePreview"
+                            alt="تصویر پروفایل"
+                            src="https://placehold.co/112x112/1A1D2E/6366F1?text=User"
+                            style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:3px solid #353957;background:#1A1D2E;"
+                        >
+
+                        <label for="profileImageInput"
+                            style="position:absolute;bottom:0;right:0;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#6366F1;color:white;border:3px solid #131626;cursor:pointer;">
+                            <i class="fas fa-camera"></i>
+                        </label>
+
                     </div>
-                    <h3 style="color: #FFFFFF; font-size: 20px; font-weight: 700;">تغییر رمز عبور</h3>
-                    <p style="color: #6C7293; font-size: 13px; margin-top: 4px;">برای امنیت بیشتر، رمز عبور خود را به‌روز کنید</p>
+
+                    <input
+                        type="file"
+                        id="profileImageInput"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                    >
+
+                    <h3 style="color:#FFFFFF;font-size:20px;font-weight:700;">
+                        ویرایش حساب
+                    </h3>
+
+                    <p style="color:#6C7293;font-size:13px;margin-top:5px;">
+                        اطلاعات شخصی و تصویر پروفایل خود را مدیریت کنید
+                    </p>
+
+                </div>
+
+                <!-- اطلاعات حساب -->
+                <form id="profileForm" class="modal-form" style="margin-bottom:34px;">
+
+                    <div class="form-group" style="margin-bottom:18px;">
+                        <label for="profileFullName">
+                            نام و نام خانوادگی <span class="required">*</span>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="profileFullName"
+                            placeholder="نام و نام خانوادگی"
+                            required
+                            maxlength="120"
+                        >
+                    </div>
+
+                    <button type="submit" class="btn-save" id="saveProfileBtn"
+                        style="width:100%;justify-content:center;padding:13px;">
+
+                        <i class="fas fa-save"></i>
+                        ذخیره اطلاعات حساب
+
+                    </button>
+
+                </form>
+
+                <div style="height:1px;background:rgba(160,165,208,.15);margin:28px 0;"></div>
+
+                <!-- تغییر رمز عبور -->
+                <div style="margin-bottom:18px;">
+
+                    <h4 style="color:#FFFFFF;font-size:16px;margin-bottom:5px;">
+                        تغییر رمز عبور
+                    </h4>
+
+                    <p style="color:#6C7293;font-size:12px;">
+                        برای تغییر رمز، رمز فعلی و رمز جدید را وارد کنید.
+                    </p>
+
                 </div>
 
                 <form id="changePasswordForm" class="modal-form">
-                    <div class="form-group" style="margin-bottom: 16px;">
+
+                    <div class="form-group" style="margin-bottom:16px;">
                         <label>رمز عبور فعلی <span class="required">*</span></label>
-                        <input type="password" id="currentPassword" placeholder="رمز عبور فعلی را وارد کنید" required>
+
+                        <input
+                            type="password"
+                            id="currentPassword"
+                            placeholder="رمز عبور فعلی"
+                            required
+                            autocomplete="current-password"
+                        >
                     </div>
-                    <div class="form-group" style="margin-bottom: 16px;">
+
+                    <div class="form-group" style="margin-bottom:16px;">
                         <label>رمز عبور جدید <span class="required">*</span></label>
-                        <input type="password" id="newPassword" placeholder="رمز عبور جدید (حداقل ۶ کاراکتر)" required minlength="6">
+
+                        <input
+                            type="password"
+                            id="newPassword"
+                            placeholder="حداقل ۶ کاراکتر"
+                            required
+                            minlength="6"
+                            autocomplete="new-password"
+                        >
                     </div>
-                    <div class="form-group" style="margin-bottom: 20px;">
+
+                    <div class="form-group" style="margin-bottom:20px;">
                         <label>تکرار رمز عبور جدید <span class="required">*</span></label>
-                        <input type="password" id="confirmPassword" placeholder="رمز عبور جدید را مجدداً وارد کنید" required>
+
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            placeholder="تکرار رمز عبور جدید"
+                            required
+                            autocomplete="new-password"
+                        >
                     </div>
-                    <button type="submit" class="btn-save" style="width: 100%; justify-content: center; padding: 14px;">
-                        <i class="fas fa-save"></i>
+
+                    <button type="submit" class="btn-save"
+                        style="width:100%;justify-content:center;padding:14px;">
+
+                        <i class="fas fa-key"></i>
                         تغییر رمز عبور
+
                     </button>
+
                 </form>
+
             </div>
+
         </div>
     </div>
 </div>
