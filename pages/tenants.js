@@ -78,6 +78,13 @@ function renderTable() {
                 <div class="action-buttons">
                     ${toggleBtn}
                     <button class="action-btn" title="ویرایش" onclick="window.openEditTenant(${t.id})"><i class="fas fa-edit"></i></button>
+                    <button
+                        class="action-btn"
+                        title="مدیریت کاربران مجموعه"
+                        onclick="window.openTenantUsers(${t.id})"
+                        style="color:#22C55E;border-color:rgba(34,197,94,.2);">
+                        <i class="fas fa-users"></i>
+                    </button>
                     <button class="action-btn" title="حذف" onclick="window.deleteTenant(${t.id})" style="color:#F44336;border-color:rgba(244,67,54,.2);"><i class="fas fa-trash"></i></button>
                 </div>
             </td>
@@ -258,3 +265,165 @@ window.deleteTenant = async (id) => {
         toast.error(error.message);
     }
 };
+
+let selectedTenantId = null;
+let tenantUsersData = [];
+
+window.openTenantUsers = async (tenantId) => {
+    selectedTenantId = tenantId;
+
+    const modal = document.getElementById('tenantUsersModal');
+    const tbody = document.getElementById('tenantUsersTableBody');
+
+    modal.classList.add('active');
+    modal.style.display = 'flex';
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="6" style="text-align:center;padding:25px;">
+                <i class="fas fa-spinner fa-spin"></i>
+                در حال دریافت کاربران...
+            </td>
+        </tr>
+    `;
+
+    try {
+        const response = await fetch(
+            `/api/superadmin/tenants/${tenantId}/users`,
+            { headers: auth.getHeaders() }
+        );
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'خطا در دریافت کاربران');
+        }
+
+        tenantUsersData = await response.json();
+        renderTenantUsers();
+
+    } catch (error) {
+        toast.error(error.message);
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align:center;color:#F44336;">
+                    ${error.message}
+                </td>
+            </tr>
+        `;
+    }
+};
+
+function renderTenantUsers() {
+    const tbody = document.getElementById('tenantUsersTableBody');
+
+    if (!tenantUsersData.length) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align:center;padding:25px;">
+                    کاربری در این مجموعه وجود ندارد.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = tenantUsersData.map(user => `
+        <tr>
+            <td>${user.id}</td>
+            <td>${escapeTenantHtml(user.full_name || '-')}</td>
+            <td>${escapeTenantHtml(user.username)}</td>
+            <td>${escapeTenantHtml(user.role || '-')}</td>
+            <td>
+                ${user.is_active
+                    ? '<span class="status-badge won">فعال</span>'
+                    : '<span class="status-badge lost">غیرفعال</span>'}
+            </td>
+            <td>
+                <button class="action-btn"
+                    title="ویرایش کاربر"
+                    onclick="window.editTenantUser(${user.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function escapeTenantHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[char]);
+}
+
+window.editTenantUser = (userId) => {
+    const user = tenantUsersData.find(u => u.id === userId);
+    if (!user) return;
+
+    document.getElementById('tenantUserId').value = user.id;
+    document.getElementById('tenantUserFullName').value = user.full_name || '';
+    document.getElementById('tenantUserUsername').value = user.username;
+    document.getElementById('tenantUserPassword').value = '';
+
+    const modal = document.getElementById('editTenantUserModal');
+    modal.classList.add('active');
+    modal.style.display = 'flex';
+};
+
+document.getElementById('editTenantUserForm').onsubmit = async (e) => {
+    e.preventDefault();
+
+    const userId = document.getElementById('tenantUserId').value;
+    const username = document.getElementById('tenantUserUsername').value.trim();
+    const fullName = document.getElementById('tenantUserFullName').value.trim();
+    const password = document.getElementById('tenantUserPassword').value;
+
+    const payload = {
+        username,
+        full_name: fullName,
+        password
+    };
+
+    try {
+        const response = await fetch(
+            `/api/superadmin/tenants/${selectedTenantId}/users/${userId}`,
+            {
+                method: 'PUT',
+                headers: auth.getHeaders(),
+                body: JSON.stringify(payload)
+            }
+        );
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'خطا در ویرایش کاربر');
+        }
+
+        toast.success('اطلاعات کاربر با موفقیت تغییر کرد');
+
+        document.getElementById('editTenantUserModal').style.display = 'none';
+
+        await window.openTenantUsers(selectedTenantId);
+
+    } catch (error) {
+        toast.error(error.message);
+    }
+};
+
+function closeTenantUserModal(id) {
+    const modal = document.getElementById(id);
+    modal.classList.remove('active');
+    modal.style.display = 'none';
+}
+
+document.getElementById('closeTenantUsers').onclick = () =>
+    closeTenantUserModal('tenantUsersModal');
+
+document.getElementById('closeEditTenantUser').onclick = () =>
+    closeTenantUserModal('editTenantUserModal');
+
+document.getElementById('cancelEditTenantUser').onclick = () =>
+    closeTenantUserModal('editTenantUserModal');

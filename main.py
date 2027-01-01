@@ -28,6 +28,7 @@ from database import (
     get_task_by_id, create_task, update_task, complete_task, delete_task, get_tasks_stats
 )
 from tenant_manager import tenant_manager
+from auth.utils import hash_password
 
 app = FastAPI(title="CRM API", version="1.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -1146,6 +1147,136 @@ async def get_all_tenants(current_user: dict = Depends(get_current_user)):
     if current_user.get('role') != 'superadmin':
         raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
     return tenant_manager.get_all_tenants()
+
+@app.get("/api/superadmin/tenants/{tenant_id}/users")
+async def get_tenant_users(
+    tenant_id: int,
+    current_user: dict = Depends(get_current_user)
+):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+
+    master_conn = get_connection(tenant_manager.master_db_path)
+
+    try:
+        cursor = master_conn.cursor()
+        cursor.execute(
+            "SELECT db_path FROM tenants WHERE id = ?",
+            (tenant_id,)
+        )
+        tenant = cursor.fetchone()
+
+        if not tenant:
+            raise HTTPException(status_code=404, detail="مجموعه یافت نشد")
+
+        tenant_db_path = tenant['db_path']
+
+    finally:
+        master_conn.close()
+
+    conn = get_connection(tenant_db_path)
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, username, full_name, role, is_active, created_at
+            FROM users
+            ORDER BY id ASC
+        """)
+
+        return [dict(row) for row in cursor.fetchall()]
+
+    finally:
+        conn.close()
+
+
+@app.put("/api/superadmin/tenants/{tenant_id}/users/{user_id}")
+async def update_tenant_user(
+    tenant_id: int,
+    user_id: int,
+    data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    if current_user.get('role') != 'superadmin':
+        raise HTTPException(status_code=403, detail="فقط سوپر ادمین دسترسی دارد")
+
+    username = str(data.get('username', '')).strip()
+    full_name = str(data.get('full_name', '')).strip()
+    password = str(data.get('password', '')).strip()
+
+    if not username:
+        raise HTTPException(status_code=400, detail="نام کاربری الزامی است")
+
+    if password and len(password) < 6:
+        raise HTTPException(status_code=400, detail="رمز عبور باید حداقل ۶ کاراکتر باشد")
+
+    master_conn = get_connection(tenant_manager.master_db_path)
+
+    try:
+        cursor = master_conn.cursor()
+        cursor.execute(
+            "SELECT db_path FROM tenants WHERE id = ?",
+            (tenant_id,)
+        )
+        tenant = cursor.fetchone()
+
+        if not tenant:
+            raise HTTPException(status_code=404, detail="مجموعه یافت نشد")
+
+        tenant_db_path = tenant['db_path']
+
+    finally:
+        master_conn.close()
+
+    conn = get_connection(tenant_db_path)
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT id FROM users WHERE id = ?",
+            (user_id,)
+        )
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail="کاربر یافت نشد")
+
+        cursor.execute(
+            "SELECT id FROM users WHERE username = ? AND id != ?",
+            (username, user_id)
+        )
+        if cursor.fetchone():
+            raise HTTPException(status_code=400, detail="این نام کاربری قبلاً استفاده شده است")
+
+        if password:
+            cursor.execute("""
+                UPDATE users
+                SET username = ?, full_name = ?, password = ?, updated_at = ?
+                WHERE id = ?
+            """, (
+                username,
+                full_name,
+                hash_password(password),
+                str(jdatetime.datetime.now()),
+                user_id
+            ))
+        else:
+            cursor.execute("""
+                UPDATE users
+                SET username = ?, full_name = ?, updated_at = ?
+                WHERE id = ?
+            """, (
+                username,
+                full_name,
+                str(jdatetime.datetime.now()),
+                user_id
+            ))
+
+        conn.commit()
+
+        return {"success": True, "message": "اطلاعات کاربر با موفقیت به‌روزرسانی شد"}
+
+    finally:
+        conn.close()
 
 @app.post("/api/superadmin/tenants")
 async def create_new_tenant(data: TenantCreateRequest, current_user: dict = Depends(get_current_user)):
