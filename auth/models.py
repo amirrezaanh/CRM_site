@@ -13,20 +13,20 @@ class UserCreate(UserBase):
     parent_id: Optional[int] = None
     sales_target: int = 0
     target_date: Optional[str] = None
-    tenant_slug: Optional[str] = None 
-    
+    tenant_slug: Optional[str] = None  # ✅ این خط را حتماً اضافه کنید
+
     @validator('username')
     def validate_username(cls, v):
         if not re.match(r'^[a-zA-Z0-9_]{3,20}$', v):
             raise ValueError('نام کاربری باید بین ۳ تا ۲۰ کاراکتر و شامل حروف، اعداد و زیرخط باشد')
         return v
-    
+
     @validator('password')
     def validate_password(cls, v):
         if len(v) < 6:
             raise ValueError('رمز عبور باید حداقل ۶ کاراکتر باشد')
         return v
-    
+
     @validator('role')
     def validate_role(cls, v):
         if v not in ['admin', 'manager', 'marketer']:

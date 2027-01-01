@@ -27,6 +27,9 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
     
     # برای کاربران عادی، بررسی در دیتابیس مستاجر
     tenant_db_path = payload.get('tenant_db_path')
+    if not tenant_db_path:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="مسیر دیتابیس مجموعه در توکن یافت نشد")
+        
     conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     

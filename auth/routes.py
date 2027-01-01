@@ -256,15 +256,15 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
     # ۱. تعیین مسیر دیتابیس مقصد (حیاتی برای سوپرادمین)
     target_tenant_db_path = current_user.get('tenant_db_path')
     
-    if not target_tenant_db_path and getattr(user_data, 'tenant_slug', None):
+    if not target_tenant_db_path:
+        if not getattr(user_data, 'tenant_slug', None):
+            raise HTTPException(status_code=400, detail="سوپر ادمین باید نامک مجموعه (tenant_slug) را برای ساخت کاربر ارسال کند.")
+        
         from tenant_manager import tenant_manager
         tenant = tenant_manager.get_tenant_by_slug(user_data.tenant_slug)
         if not tenant:
             raise HTTPException(status_code=404, detail="مجموعه (tenant) با این نامک یافت نشد")
         target_tenant_db_path = tenant['db_path']
-    
-    if not target_tenant_db_path:
-        raise HTTPException(status_code=400, detail="تعیین مجموعه (tenant_slug) برای ساخت کاربر الزامی است")
 
     # ۲. بررسی دسترسی‌ها
     if current_user['role'] != 'admin':
@@ -294,7 +294,7 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
     cursor.execute("""INSERT INTO users
         (username, password, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id,
+        (user_data.username, hashed, user_data.full_name, user_data.role, 1, parent_id,
          user_data.sales_target or 0, t_date, t_start, json.dumps(default_perms), now, now))
     
     uid = cursor.lastrowid
