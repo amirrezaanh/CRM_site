@@ -9,12 +9,18 @@ function isValidSlug(slug) {
     return /^[a-z0-9-]+$/.test(slug);
 }
 
+// ============================================
+// تابع اصلی لود صفحه
+// ============================================
 export async function loadTenants(container) {
     await fetchTenants();
     setupAddModal();
     setupEditModal();
 }
 
+// ============================================
+// دریافت لیست مجموعه‌ها
+// ============================================
 async function fetchTenants() {
     const tbody = document.getElementById('tenantsTableBody');
     if (!tbody) return;
@@ -36,7 +42,6 @@ const toFa = (n) => (n || 0).toLocaleString('fa-IR');
 
 function updateStats() {
     const total = tenantsData.length;
-    // ✅ اصلاح: استفاده از status به جای is_active
     const active = tenantsData.filter(t => t.status === 'active').length;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = toFa(v); };
     set('statTotal', total);
@@ -53,13 +58,11 @@ function renderTable() {
         return;
     }
     tbody.innerHTML = tenantsData.map(t => {
-        // ✅ اصلاح: بررسی t.status به جای t.is_active
         const isActive = t.status === 'active';
         const badge = isActive
             ? '<span class="status-badge won">فعال</span>'
             : '<span class="status-badge lost">غیرفعال</span>';
         
-        // دکمه تغییر وضعیت
         const toggleBtn = isActive
             ? `<button class="action-btn" title="غیرفعال کردن" onclick="window.toggleTenantStatus(${t.id}, 'inactive')" style="color:#FF9800;border-color:rgba(255,152,0,.2);"><i class="fas fa-pause-circle"></i></button>`
             : `<button class="action-btn" title="فعال کردن" onclick="window.toggleTenantStatus(${t.id}, 'active')" style="color:#4CAF50;border-color:rgba(76,175,80,.2);"><i class="fas fa-play-circle"></i></button>`;
@@ -103,19 +106,15 @@ function setupAddModal() {
 
     form.onsubmit = async (e) => {
         e.preventDefault();
-        form.onsubmit = async (e) => {
-        e.preventDefault();
         const fd = new FormData(form);
         const slug = fd.get('slug');
         
-        // ✅ اعتبارسنجی slug
         if (!isValidSlug(slug)) {
             toast.error('نامک فقط می‌تواند شامل حروف کوچک انگلیسی، عدد و خط تیره باشد');
             return;
         }
         
         const submitBtn = form.querySelector('button[type="submit"]');
-
         const originalText = submitBtn.innerHTML;
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ثبت...';
@@ -126,7 +125,7 @@ function setupAddModal() {
                 headers: auth.getHeaders(),
                 body: JSON.stringify({
                     name: fd.get('name'),
-                    slug: fd.get('slug'),
+                    slug: slug,
                     admin_username: fd.get('admin_username'),
                     admin_password: fd.get('admin_password'),
                     admin_full_name: fd.get('admin_username')
@@ -166,19 +165,27 @@ function setupEditModal() {
 
     form.onsubmit = async (e) => {
         e.preventDefault();
+        const fd = new FormData(form);
+        const slug = fd.get('slug');
+        
+        if (!isValidSlug(slug)) {
+            toast.error('نامک فقط می‌تواند شامل حروف کوچک انگلیسی، عدد و خط تیره باشد');
+            return;
+        }
+        
         const submitBtn = form.querySelector('button[type="submit"]');
         const originalText = submitBtn.innerHTML;
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ذخیره...';
         const tenantId = document.getElementById('editTenantId').value;
-        const fd = new FormData(form);
+        
         try {
             const response = await fetch(`/api/superadmin/tenants/${tenantId}`, {
                 method: 'PUT',
                 headers: auth.getHeaders(),
                 body: JSON.stringify({
                     name: fd.get('name'),
-                    slug: fd.get('slug')
+                    slug: slug
                 })
             });
             if (!response.ok) {
@@ -201,7 +208,6 @@ function setupEditModal() {
 // توابع سراسری (برای onclick در جدول)
 // ============================================
 
-// تغییر وضعیت
 window.toggleTenantStatus = async (id, newStatus) => {
     const label = newStatus === 'active' ? 'فعال' : 'غیرفعال';
     if (!confirm(`آیا از تغییر وضعیت به «${label}» مطمئن هستید؟`)) return;
@@ -222,7 +228,6 @@ window.toggleTenantStatus = async (id, newStatus) => {
     }
 };
 
-// باز کردن مودال ویرایش
 window.openEditTenant = (id) => {
     const tenant = tenantsData.find(t => t.id === id);
     if (!tenant) return;
@@ -234,7 +239,6 @@ window.openEditTenant = (id) => {
     modal.style.display = 'flex';
 };
 
-// حذف مجموعه
 window.deleteTenant = async (id) => {
     const tenant = tenantsData.find(t => t.id === id);
     if (!tenant) return;
@@ -253,4 +257,4 @@ window.deleteTenant = async (id) => {
     } catch (error) {
         toast.error(error.message);
     }
-}};
+};
