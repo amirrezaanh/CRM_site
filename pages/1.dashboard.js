@@ -10,6 +10,7 @@ import {
     getTasksStats
 } from '../js/api.js';
 import { toast, Modal } from '../js/components.js';
+import { auth } from '../js/auth.js';
 
 let calPriorities = {
     5: { name: 'بحرانی', color: '#8B0000' },

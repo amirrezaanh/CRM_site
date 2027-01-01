@@ -31,6 +31,22 @@ class Auth {
         return !!this.accessToken;
     }
 
+    // بررسی مدیر بودن کاربر
+    get isAdmin() {
+        return this.user?.role === 'admin';
+    }
+
+    // بررسی دسترسی کاربر
+    hasPermission(permission) {
+        if (this.isAdmin) return true;
+
+        const permissions = Array.isArray(this.user?.permissions)
+            ? this.user.permissions
+            : [];
+
+        return permissions.includes(permission);
+    }
+
     getHeaders() {
         return {
             'Authorization': `Bearer ${this.accessToken}`,
