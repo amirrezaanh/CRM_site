@@ -1,4 +1,4 @@
-// pages/10.tenants.js
+// pages/tenants.js
 import { auth } from '../js/auth.js';
 import { toast } from '../js/components.js';
 
@@ -11,63 +11,60 @@ export async function loadTenants(container) {
 
 async function fetchTenants() {
     const tbody = document.getElementById('tenantsTableBody');
-    
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#6C7293;"><i class="fas fa-spinner fa-spin" style="color:#6366F1;"></i> در حال بارگذاری...</td></tr>';
     try {
-        const response = await fetch('/api/superadmin/tenants', {
-            headers: auth.getHeaders()
-        });
-
+        const response = await fetch('/api/superadmin/tenants', { headers: auth.getHeaders() });
         if (!response.ok) throw new Error('خطا در دریافت لیست مجموعه‌ها');
-
         tenantsData = await response.json();
         updateStats();
         renderTable();
     } catch (error) {
         console.error(error);
         toast.error(error.message);
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #EF4444;"><i class="fas fa-exclamation-triangle" style="font-size: 24px; display: block; margin-bottom: 10px;"></i>خطا در بارگذاری داده‌ها</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#F44336;"><i class="fas fa-exclamation-triangle"></i> خطا در بارگذاری داده‌ها</td></tr>';
     }
 }
+
+const toFa = (n) => (n || 0).toLocaleString('fa-IR');
 
 function updateStats() {
     const total = tenantsData.length;
     const active = tenantsData.filter(t => t.is_active).length;
-    
-    document.getElementById('statTotal').textContent = total.toLocaleString('fa-IR');
-    document.getElementById('statActive').textContent = active.toLocaleString('fa-IR');
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = toFa(v); };
+    set('statTotal', total);
+    set('statActive', active);
+    set('statInactive', total - active);
+    set('tenantsCount', total);
 }
 
 function renderTable() {
     const tbody = document.getElementById('tenantsTableBody');
+    if (!tbody) return;
     if (tenantsData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #64748B;"><i class="fas fa-folder-open" style="font-size: 32px; display: block; margin-bottom: 10px; color: #CBD5E1;"></i>هیچ مجموعه‌ای ثبت نشده است.</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:#6C7293;"><i class="fas fa-folder-open" style="font-size:28px;display:block;margin-bottom:10px;color:#4A4D6A;"></i>هیچ مجموعه‌ای ثبت نشده است.</td></tr>';
         return;
     }
-
-    tbody.innerHTML = tenantsData.map(tenant => `
+    tbody.innerHTML = tenantsData.map(t => {
+        const badge = t.is_active
+            ? '<span class="status-badge won">فعال</span>'
+            : '<span class="status-badge lost">غیرفعال</span>';
+        const created = t.created_at ? String(t.created_at).split('T')[0] : '-';
+        return `
         <tr>
-            <td style="font-weight: 600; color: #6366F1;">#${tenant.id}</td>
+            <td style="color:#6366F1;font-weight:700;">${t.id}</td>
+            <td style="color:#FFFFFF;font-weight:600;text-align:right;">${t.name}</td>
+            <td><code style="background:#1A1D2E;color:#A0A5D0;padding:3px 10px;border-radius:8px;font-size:12px;">${t.slug}</code></td>
+            <td style="font-size:12px;color:#6C7293;">${t.db_path || '-'}</td>
+            <td>${badge}</td>
             <td>
-                <div style="font-weight: 600; color: #1E293B;">${tenant.name}</div>
-                <div style="font-size: 0.8rem; color: #94A3B8;">${tenant.admin_username || 'بدون مدیر'}</div>
+                <div class="action-buttons">
+                    <button class="action-btn" title="ویرایش"><i class="fas fa-edit"></i></button>
+                    <button class="action-btn" title="حذف" style="color:#F44336;border-color:rgba(244,67,54,.2);"><i class="fas fa-trash"></i></button>
+                </div>
             </td>
-            <td><code style="background: #F1F5F9; padding: 4px 8px; border-radius: 6px; color: #0F172A; font-size: 0.85rem;">${tenant.slug}</code></td>
-            <td>
-                <span class="badge ${tenant.is_active ? 'badge-success' : 'badge-danger'}">
-                    ${tenant.is_active ? 'فعال' : 'غیرفعال'}
-                </span>
-            </td>
-            <td style="color: #64748B; font-size: 0.9rem;">${tenant.created_at ? tenant.created_at.split('T')[0] : '-'}</td>
-            <td style="text-align: center;">
-                <button class="btn btn-sm" style="background: #F1F5F9; color: #475569; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;" onclick="alert('قابلیت ویرایش به زودی اضافه می‌شود')" title="ویرایش">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <button class="btn btn-sm" style="background: #FEE2E2; color: #DC2626; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin-right: 5px;" title="حذف">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 function setupModalEvents() {
@@ -76,46 +73,38 @@ function setupModalEvents() {
     const btnClose = document.getElementById('closeTenantModal');
     const btnCancel = document.getElementById('cancelTenantBtn');
     const form = document.getElementById('addTenantForm');
+    if (!modal || !btnAdd || !form) return;
 
-    const openModal = () => { modal.style.display = 'flex'; };
+    const openModal = () => modal.style.display = 'flex';
     const closeModal = () => { modal.style.display = 'none'; form.reset(); };
 
-    btnAdd.addEventListener('click', openModal);
-    btnClose.addEventListener('click', closeModal);
-    btnCancel.addEventListener('click', closeModal);
-    
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
-    });
+    btnAdd.onclick = openModal;
+    btnClose.onclick = closeModal;
+    btnCancel.onclick = closeModal;
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
 
-    form.addEventListener('submit', async (e) => {
+    form.onsubmit = async (e) => {
         e.preventDefault();
         const submitBtn = form.querySelector('button[type="submit"]');
         const originalText = submitBtn.innerHTML;
-        
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال ثبت...';
-
-        const formData = new FormData(form);
-        const payload = {
-            name: formData.get('name'),
-            slug: formData.get('slug'),
-            admin_username: formData.get('admin_username'),
-            admin_password: formData.get('admin_password')
-        };
-
+        const fd = new FormData(form);
         try {
             const response = await fetch('/api/superadmin/tenants', {
                 method: 'POST',
                 headers: auth.getHeaders(),
-                body: JSON.stringify(payload)
+                body: JSON.stringify({
+                    name: fd.get('name'),
+                    slug: fd.get('slug'),
+                    admin_username: fd.get('admin_username'),
+                    admin_password: fd.get('admin_password')
+                })
             });
-
             if (!response.ok) {
-                const err = await response.json();
+                const err = await response.json().catch(() => ({}));
                 throw new Error(err.detail || 'خطا در ثبت مجموعه');
             }
-
             toast.success('مجموعه جدید با موفقیت ایجاد شد');
             closeModal();
             await fetchTenants();
@@ -125,5 +114,5 @@ function setupModalEvents() {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalText;
         }
-    });
+    };
 }

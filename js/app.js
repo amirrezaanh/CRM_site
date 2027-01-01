@@ -52,6 +52,7 @@ function loadApp() {
 
     // به‌روزرسانی اطلاعات کاربر در سایدبار
     updateUserInfo();
+    setupMenuByRole();
 
     // رندر هدر
     const headerContainer = document.getElementById('headerContainer');

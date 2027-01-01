@@ -74,7 +74,7 @@ var pageHandlers = {
     'dashboard': loadDashboard,
     'customers': loadCustomers,
     'calendar': loadCalendar,
-    'sales-funnel': loadFunnel,
+    'sales-funnel': loadFunnelPage,
     'today-followups': loadTodayFollowups,
     'invoice-new': loadInvoiceNew,
     'invoices': loadInvoices,
