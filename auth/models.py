@@ -83,6 +83,7 @@ class UserResponse(BaseModel):
     target_date: Optional[str] = None
     target_start: Optional[str] = None
     parent_name: str | None = None
+    profile_image: Optional[str] = None
 
     class Config:
         from_attributes = True
