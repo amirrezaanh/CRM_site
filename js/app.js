@@ -53,24 +53,24 @@ function loadApp() {
     // به‌روزرسانی اطلاعات کاربر در سایدبار
     updateUserInfo();
 
-    // تنظیم منو بر اساس نقش
-    setupMenuByRole();
-
     // رندر هدر
     const headerContainer = document.getElementById('headerContainer');
-    renderHeader(headerContainer, 'داشبورد');
-
-    // تنظیم رویدادهای تب‌های مودال یادآورها
-    setupReminderTabs();
-
-    // بارگذاری صفحه پیش‌فرض (داشبورد)
-    loadPage('dashboard');
-
-    // ============================================
-    // مدیریت کلیک روی آیتم‌های منو
-    // ============================================
-
+    
+    // ✅ تعیین صفحه پیش‌فرض بر اساس نقش کاربر
+    const defaultPage = auth.user?.role === 'superadmin' ? 'tenants' : 'dashboard';
+    
+    // فعال کردن آیتم منوی مربوطه قبل از لود صفحه
     const menuItems = document.querySelectorAll('.sidebar-nav ul li');
+    menuItems.forEach(i => i.classList.remove('active'));
+    const activeMenuItem = document.querySelector(`.sidebar-nav ul li[data-page="${defaultPage}"]`);
+    if (activeMenuItem) {
+        activeMenuItem.classList.add('active');
+        const title = activeMenuItem.querySelector('a span')?.textContent || 'صفحه';
+        renderHeader(headerContainer, title);
+    }
+
+    // بارگذاری صفحه پیش‌فرض
+    loadPage(defaultPage);
     
     menuItems.forEach(item => {
         item.addEventListener('click', function(e) {

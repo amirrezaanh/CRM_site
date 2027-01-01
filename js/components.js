@@ -2616,23 +2616,28 @@ export function setupMenuByRole() {
     const user = auth.user;
     if (!user) return;
 
-    // ۱. مدیریت آیتم‌های مخصوص سوپر ادمین
-    const superadminItems = document.querySelectorAll('[data-role="superadmin"]');
-    if (user.role === 'superadmin') {
-        // ✅ اگر سوپر ادمین است، نمایش بده (حذف استایل display: none)
-        superadminItems.forEach(el => el.style.display = 'list-item');
-    } else {
-        // در غیر این صورت، مخفی کن
-        superadminItems.forEach(el => el.style.display = 'none');
-    }
+    const allMenuItems = document.querySelectorAll('.sidebar-nav ul li');
 
-    // ۲. مدیریت آیتم‌های مخصوص مدیر کل (admin)
-    const adminItems = document.querySelectorAll('[data-role="admin"]');
-    if (user.role === 'admin' || user.role === 'superadmin') {
-        // ✅ مدیر کل و سوپر ادمین هر دو این آیتم‌ها را می‌بینند
-        adminItems.forEach(el => el.style.display = 'list-item');
+    if (user.role === 'superadmin') {
+        // ✅ سوپر ادمین فقط منوی مدیریت مجموعه‌ها را ببیند
+        allMenuItems.forEach(item => {
+            if (item.getAttribute('data-role') === 'superadmin') {
+                item.style.display = 'list-item';
+            } else {
+                item.style.display = 'none';
+            }
+        });
     } else {
-        // برای مدیران میانی و بازاریاب‌ها مخفی است
-        adminItems.forEach(el => el.style.display = 'none');
+        // منطق قبلی برای کاربران عادی (مخفی کردن منوی سوپر ادمین)
+        const superadminItems = document.querySelectorAll('[data-role="superadmin"]');
+        superadminItems.forEach(el => el.style.display = 'none');
+
+        // مدیریت آیتم‌های مخصوص مدیر کل
+        const adminItems = document.querySelectorAll('[data-role="admin"]');
+        if (user.role === 'admin') {
+            adminItems.forEach(el => el.style.display = 'list-item');
+        } else {
+            adminItems.forEach(el => el.style.display = 'none');
+        }
     }
 }

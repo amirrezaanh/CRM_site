@@ -1,6 +1,6 @@
 // pages/10.tenants.js
 import { auth } from '../js/auth.js';
-import { toast, Modal } from '../js/components.js';
+import { toast } from '../js/components.js';
 
 let tenantsData = [];
 
@@ -11,8 +11,7 @@ export async function loadTenants(container) {
 
 async function fetchTenants() {
     const tbody = document.getElementById('tenantsTableBody');
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;"><i class="fas fa-spinner fa-spin"></i> در حال دریافت اطلاعات...</td></tr>';
-
+    
     try {
         const response = await fetch('/api/superadmin/tenants', {
             headers: auth.getHeaders()
@@ -21,35 +20,50 @@ async function fetchTenants() {
         if (!response.ok) throw new Error('خطا در دریافت لیست مجموعه‌ها');
 
         tenantsData = await response.json();
+        updateStats();
         renderTable();
     } catch (error) {
         console.error(error);
         toast.error(error.message);
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">خطا در بارگذاری داده‌ها</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #EF4444;"><i class="fas fa-exclamation-triangle" style="font-size: 24px; display: block; margin-bottom: 10px;"></i>خطا در بارگذاری داده‌ها</td></tr>`;
     }
+}
+
+function updateStats() {
+    const total = tenantsData.length;
+    const active = tenantsData.filter(t => t.is_active).length;
+    
+    document.getElementById('statTotal').textContent = total.toLocaleString('fa-IR');
+    document.getElementById('statActive').textContent = active.toLocaleString('fa-IR');
 }
 
 function renderTable() {
     const tbody = document.getElementById('tenantsTableBody');
     if (tenantsData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">هیچ مجموعه‌ای ثبت نشده است.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #64748B;"><i class="fas fa-folder-open" style="font-size: 32px; display: block; margin-bottom: 10px; color: #CBD5E1;"></i>هیچ مجموعه‌ای ثبت نشده است.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = tenantsData.map(tenant => `
         <tr>
-            <td>${tenant.id}</td>
-            <td><strong>${tenant.name}</strong></td>
-            <td><code>${tenant.slug}</code></td>
-            <td style="font-size: 0.85em; color: #6C7293;">${tenant.db_path}</td>
+            <td style="font-weight: 600; color: #6366F1;">#${tenant.id}</td>
+            <td>
+                <div style="font-weight: 600; color: #1E293B;">${tenant.name}</div>
+                <div style="font-size: 0.8rem; color: #94A3B8;">${tenant.admin_username || 'بدون مدیر'}</div>
+            </td>
+            <td><code style="background: #F1F5F9; padding: 4px 8px; border-radius: 6px; color: #0F172A; font-size: 0.85rem;">${tenant.slug}</code></td>
             <td>
                 <span class="badge ${tenant.is_active ? 'badge-success' : 'badge-danger'}">
                     ${tenant.is_active ? 'فعال' : 'غیرفعال'}
                 </span>
             </td>
-            <td>
-                <button class="btn btn-sm btn-secondary" onclick="alert('قابلیت ویرایش به زودی اضافه می‌شود')">
+            <td style="color: #64748B; font-size: 0.9rem;">${tenant.created_at ? tenant.created_at.split('T')[0] : '-'}</td>
+            <td style="text-align: center;">
+                <button class="btn btn-sm" style="background: #F1F5F9; color: #475569; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;" onclick="alert('قابلیت ویرایش به زودی اضافه می‌شود')" title="ویرایش">
                     <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm" style="background: #FEE2E2; color: #DC2626; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin-right: 5px;" title="حذف">
+                    <i class="fas fa-trash"></i>
                 </button>
             </td>
         </tr>
@@ -70,7 +84,6 @@ function setupModalEvents() {
     btnClose.addEventListener('click', closeModal);
     btnCancel.addEventListener('click', closeModal);
     
-    // بستن مودال با کلیک بیرون از آن
     modal.addEventListener('click', (e) => {
         if (e.target === modal) closeModal();
     });
@@ -105,7 +118,7 @@ function setupModalEvents() {
 
             toast.success('مجموعه جدید با موفقیت ایجاد شد');
             closeModal();
-            await fetchTenants(); // رفرش جدول
+            await fetchTenants();
         } catch (error) {
             toast.error(error.message);
         } finally {
