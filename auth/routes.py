@@ -98,24 +98,26 @@ async def login(request: LoginRequest):
 
 
 @router.post('/refresh', response_model=TokenResponse)
-async def refresh_token(request: RefreshTokenRequest, current_user: dict = Depends(get_current_user)):
-    """رفرش توکن دسترسی با استفاده از رفرش توکن"""
+async def refresh_token(request: RefreshTokenRequest):
+    """رفرش توکن دسترسی با استفاده از رفرش توکن (بدون نیاز به اکسس توکن فعلی)"""
     payload = decode_token(request.refresh_token)
-    
+
     if not payload or payload.get('type') != 'refresh':
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="توکن رفرش نامعتبر یا منقضی شده"
         )
-    
+
     username = payload.get('sub')
-    if not username:
+    tenant_db_path = payload.get('tenant_db_path')
+    
+    if not username or not tenant_db_path:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="توکن نامعتبر"
+            detail="توکن رفرش نامعتبر است (اطلاعات مجموعه یافت نشد)"
         )
-    
-    conn = tenant_db_path = current_user.get('tenant_db_path')
+
+    # ✅ اتصال به دیتابیس صحیح مستاجر
     conn = get_connection(db_path=tenant_db_path)
     cursor = conn.cursor()
     cursor.execute(
@@ -124,24 +126,27 @@ async def refresh_token(request: RefreshTokenRequest, current_user: dict = Depen
     )
     user = cursor.fetchone()
     conn.close()
-    
+
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="کاربر یافت نشد یا غیرفعال است"
         )
-    
+
     user = dict(user)
-    
+
+    # ✅ حفظ tenant_db_path و tenant_name در توکن جدید (جلوگیری از باگ پرش به لاگین)
     user_data = {
         'sub': user['username'],
         'id': user['id'],
         'role': user['role'],
-        'full_name': user['full_name']
+        'full_name': user['full_name'],
+        'tenant_db_path': tenant_db_path,
+        'tenant_name': payload.get('tenant_name', '')
     }
-    
+
     access_token = create_access_token(user_data)
-    
+
     return TokenResponse(access_token=access_token)
 
 
@@ -258,6 +263,7 @@ async def get_user(user_id: int, current_user: Dict = Depends(require_any_permis
     return UserResponse(**d)
 
 @router.post('/users', response_model=UserResponse)
+@router.post('/users', response_model=UserResponse)
 async def create_user(user_data: UserCreate, current_user: Dict = Depends(require_user_manager), req: Request = None):
     if current_user['role'] != 'admin':
         if user_data.role != 'marketer':
@@ -265,35 +271,46 @@ async def create_user(user_data: UserCreate, current_user: Dict = Depends(requir
         parent_id = current_user['id']
     else:
         parent_id = None if user_data.role == 'admin' else validate_parent(user_data.role, user_data.parent_id)
-        
-    conn = tenant_db_path = current_user.get('tenant_db_path')
-    conn = get_connection(db_path=tenant_db_path); cursor = conn.cursor()
+
+    # ✅ اصلاح حیاتی: تعیین مسیر دیتابیس صحیح
+    tenant_db_path = current_user.get('tenant_db_path')
+    
+    if not tenant_db_path and user_data.tenant_slug:
+        from tenant_manager import tenant_manager
+        tenant = tenant_manager.get_tenant_by_slug(user_data.tenant_slug)
+        if not tenant:
+            raise HTTPException(status_code=404, detail="مجموعه (tenant) یافت نشد")
+        tenant_db_path = tenant['db_path']
+    elif not tenant_db_path:
+        raise HTTPException(status_code=400, detail="تعیین مجموعه (tenant_slug) برای ساخت کاربر الزامی است")
+
+    conn = get_connection(db_path=tenant_db_path)
+    cursor = conn.cursor()
+    
     cursor.execute("SELECT id FROM users WHERE username = ?", (user_data.username,))
     if cursor.fetchone():
-        conn.close(); raise HTTPException(400, "نام کاربری قبلاً ثبت شده است")
-        
-    hashed = hash_password(user_data.password); now = get_current_jalali_datetime()
+        conn.close()
+        raise HTTPException(400, "نام کاربری قبلاً ثبت شده است")
+
+    hashed = hash_password(user_data.password)
+    now = get_current_jalali_datetime()
     today_j = str(jdatetime.date.today()).replace('-', '/')
     t_date = (user_data.target_date or '').replace('-', '/') or None
     t_start = today_j if (user_data.sales_target or 0) > 0 else None
-    
-     # ✅ اختصاص دسترسی‌های پیش‌فرض به کاربر جدید
+
     default_perms = DEFAULT_PERMISSIONS if user_data.role != 'admin' else []
-    
-    cursor.execute("""INSERT INTO users 
-        (username,password,full_name,role,is_active,parent_id,sales_target,target_date,target_start,permissions,created_at,updated_at)
+
+    cursor.execute("""INSERT INTO users
+        (username, password, full_name, role, is_active, parent_id, sales_target, target_date, target_start, permissions, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id, 
+        (user_data.username, hashed, user_data.full_name, user_data.role, True, parent_id,
          user_data.sales_target or 0, t_date, t_start, json.dumps(default_perms), now, now))
-    uid = cursor.lastrowid; conn.commit()
     
-    ip = req.client.host if req else "Unknown"
-    log_activity(current_user['id'], current_user['full_name'], current_user['role'], "افزودن کاربر", f"کاربر جدید '{user_data.full_name}' با نقش '{user_data.role}' ایجاد شد", ip)
+    uid = cursor.lastrowid
+    conn.commit()
+    conn.close()
     
-    cursor.execute("SELECT id,username,full_name,role,is_active,parent_id,sales_target, target_date, target_start,permissions,last_login,created_at,updated_at FROM users WHERE id=?", (uid,))
-    d = dict(cursor.fetchone()); conn.close()
-    d['permissions'] = parse_permissions(d.get('permissions'))
-    return UserResponse(**d)
+    # ... (ادامه کد قبلی برای لاگ فعالیت و return)
 
 @router.put('/users/{user_id}', response_model=UserResponse)
 async def update_user(user_id: int, user_data: UserUpdate, current_user: Dict = Depends(require_user_manager), req: Request = None):

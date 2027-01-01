@@ -13,6 +13,7 @@ class UserCreate(UserBase):
     parent_id: Optional[int] = None
     sales_target: int = 0
     target_date: Optional[str] = None
+    tenant_slug: Optional[str] = None 
     
     @validator('username')
     def validate_username(cls, v):
