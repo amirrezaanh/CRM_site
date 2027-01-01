@@ -88,6 +88,80 @@ async def root():
         return FileResponse(index_path)
     return {"error": "index.html not found"}
 
+@app.get("/api/logs")
+async def get_activity_logs(
+    offset: int = 0,
+    limit: int = 20,
+    current_user: dict = Depends(get_current_user)
+):
+    # محدود کردن مقادیر ورودی
+    offset = max(0, offset)
+    limit = max(1, min(limit, 100))
+
+    # دیتابیس اختصاصی مجموعه فعلی
+    tenant_db_path = current_user.get('tenant_db_path')
+
+    # دسترسی فقط برای مدیر یا کاربران دارای مجوز مدیریت کاربران
+    if (
+        current_user.get('role') != 'admin'
+        and not has_permission(current_user, 'user.manage')
+        and not has_permission(current_user, 'user.permissions')
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="شما اجازه مشاهده لاگ فعالیت‌ها را ندارید"
+        )
+
+    conn = get_connection(db_path=tenant_db_path)
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT
+                id,
+                user_id,
+                user_name,
+                user_role,
+                action_type,
+                description,
+                ip_address,
+                created_at
+            FROM activity_logs
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+        """, (limit + 1, offset))
+
+        rows = [dict(row) for row in cursor.fetchall()]
+
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+
+        for log in rows:
+            created_at = log.get('created_at')
+
+            try:
+                if created_at:
+                    dt = datetime.strptime(
+                        created_at,
+                        '%Y-%m-%d %H:%M:%S'
+                    )
+                    log['created_at_jalali'] = str(
+                        jdatetime.datetime.fromgregorian(datetime=dt)
+                    )
+                else:
+                    log['created_at_jalali'] = None
+            except (ValueError, TypeError):
+                log['created_at_jalali'] = created_at
+
+        return {
+            "data": rows,
+            "has_more": has_more
+        }
+
+    finally:
+        conn.close()
+
 @app.get("/login")
 @app.get("/login.html")
 async def login_page():
