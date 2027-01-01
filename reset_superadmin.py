@@ -26,7 +26,7 @@ def reset_superadmin(username, password, full_name):
 if __name__ == "__main__":
     # ⚠️ اطلاعات سوپر ادمین جدید خود را اینجا وارد کن
     reset_superadmin(
-        username="amirreza",
-        password="YourSecurePassword123!",
-        full_name="امیررضا آناهید"
+        username="superadmin",
+        password="123456",
+        full_name="مدیر کل سیستم"
     )
